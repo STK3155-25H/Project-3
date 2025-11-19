@@ -1,0 +1,60 @@
+\documentclass[
+ reprint,            % two-column layout
+ amsmath,amssymb,
+ aps,
+]{revtex4-2}
+%===========================================================
+% Packages
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{chngcntr}
+\usepackage{tikz}
+\usepackage{hyperref}
+\usepackage{caption}
+\captionsetup{hypcap=true}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{booktabs}
+\usepackage{pgfplotstable}
+\pgfplotsset{compat=1.18}
+\usepgfplotslibrary{colorbrewer}
+\pgfplotsset{cycle list/Set1-8}
+\usepackage{xcolor}
+\usepackage{amsmath, amssymb}
+%===========================================================
+\begin{document}
+\raggedbottom
+\title{Something}
+\author{Stan Daniels}
+\author{Francesco Minisini}
+\author{Teresa Ghirlandi}
+\author{Carolina Ceccacci}
+\affiliation{University of Oslo \\ Data Analysis and Machine Learning (FYS-STK3155/FYS4155)}
+\date{december 15, 2025}
+%===========================================================
+\begin{abstract}
+    Abstract here.
+\end{abstract}
+\maketitle
+%===========================================================
+\section{Introduction}
+%===========================================================
+\section{Theory}
+%===========================================================
+\section{Results and Discussion}
+\input{Figures/analytical_plot.tex}
+\input{Figures/explicit_plot.tex}
+\input{Figures/pinn_plot.tex}
+\begin{figure}[H]
+    \includegraphics[width=1\linewidth] {../Code/postprosessing/figures/pinn_loss_heatmap.png}
+    \caption{Heatmap}
+    \label{fig:pinn_heatmap}
+\end{figure}
+%===========================================================
+\section{Conclusion}
+%===========================================================
+\end{document}

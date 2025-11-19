@@ -1,0 +1,9 @@
+#===========================================================
+# All packages needed to run the code
+#===========================================================
+numpy
+matplotlib
+tensorflow
+scipy
+pandas
+tqdm
