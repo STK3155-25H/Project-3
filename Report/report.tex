@@ -32,7 +32,6 @@
 \author{Stan Daniels}
 \author{Francesco Minisini}
 \author{Teresa Ghirlandi}
-\author{Carolina Ceccacci}
 \affiliation{University of Oslo \\ Data Analysis and Machine Learning (FYS-STK3155/FYS4155)}
 \date{december 15, 2025}
 %===========================================================
@@ -44,6 +43,79 @@
 \section{Introduction}
 %===========================================================
 \section{Theory}
+The physical problem under consideration is the one of the temperature gradient in a one-dimensional rod of lenght $L=1$, at $x=0$ and $x=1$.
+The problem is governed by the classical heat equation on the spatial domain $x\in(0,L)$ and for times $t>0$:
+\begin{equation}
+    \frac{\partial u}{\partial t}(x,t)
+    =
+    \frac{\partial^2 u}{\partial x^2}(x,t)
+\end{equation}
+subject to initial condition
+\begin{equation}
+    u(x,0)=sen(\pi x) \qquad 0<x<L.
+\end{equation}
+
+and Dirichlet boundary conditions
+\begin{equation}
+    u(0,t)=0, 
+    \qquad
+    u(L,t)=0  \qquad t \ge 0.
+\end{equation}
+
+the solution can be obtained directly through separation of variables.
+Let's assume a solution of the form
+\[
+    u(x,t) = X(x)\,T(t),
+\]
+which, when substituted into the one-dimensional heat equation leads to
+\[
+    \frac{1}{T(t)} \frac{dT}{dt} = \frac{1}{X(x)} \frac{d^2 X}{dx^2} = -\lambda,
+\]
+where \(\lambda\) is a separation constant. The spatial part satisfies the boundary-value problem
+\[
+    X''(x) + \lambda X(x) = 0, \quad X(0) = X(1) = 0.
+\]
+The eigenfunctions are \(X_n(x) = \sin(n \pi x)\) with corresponding eigenvalues \(\lambda_n = (n\pi)^2\).  
+
+Given the initial condition \(u(x,0) = \sin(\pi x)\), only the first mode \(n=1\) is present, and the temporal part is
+\[
+    T_1(t) = e^{-\lambda_1 t} = e^{-\pi^2 t}.
+\]
+
+Therefore, the analytical solution is
+\[
+    u(x,t) = \sin(\pi x)\, e^{-\pi^2 t}.
+\]
+
+\textbf{This expression serves as the analytical reference solution used to validate both the explicit finite-difference solver and the PINN model.}
+
+\subsection{Forward Euler algorithm}
+
+A uniform spatial grid $x_i = i \, \Delta x$, $i = 0,\dots,N$ is introduced, and discrete time points $t_j = j \, \Delta t$, $j=0,1,2,\dots$.  
+The derivatives are approximated as:
+
+$$
+\frac{\partial u}{\partial t} \Big|_{x_i,t_j} \approx \frac{u(x_i,t_j + \Delta t) - u(x_i,t_j)}{\Delta t},
+$$
+
+$$
+\frac{\partial^2 u}{\partial x^2} \Big|_{x_i,t_j} \approx \frac{u(x_i+\Delta x,t_j) - 2 u(x_i,t_j) + u(x_i-\Delta x,t_j)}{\Delta x^2}.
+$$
+
+Combining the above approximations, the explicit update formula reads:
+$$
+u_i^{j+1} = u_i^j + \alpha \left( u_{i+1}^j - 2 u_i^j + u_{i-1}^j \right), \quad i = 1, \dots, N-1,
+$$
+where $\alpha = \Delta t / (\Delta x)^2$ and the boundary conditions are imposed as
+$$
+u_0^j = u_N^j = 0, \quad \forall j.
+$$
+
+The scheme is stable provided
+\[
+\alpha = \frac{\Delta t}{(\Delta x)^2} \le \frac{1}{2}.
+\]
+
 %===========================================================
 \section{Results and Discussion}
 \input{Figures/analytical_plot.tex}
