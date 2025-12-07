@@ -42,32 +42,25 @@
 %===========================================================
 \section{Introduction}
 \label{sec:Introduction}
-As computing power continues to advance,
-machine learning has become an increasingly practical tool for solving a wide range of complex problems.
+Advances in computing power, algorithm design, and data availability have made machine learning an increasingly practical tool for solving complex problems.
 Modern hardware, combined with progress in algorithm design and data availability,
 have enabled machine learning models to operate efficiently on tasks that were previously too computationally expensive.
 As a result machine learning can now be applied to various fields of science,
 such as, protein structure prediction \cite{jumper2021highly}, image classification
 \cite{krizhevsky2012imagenet}, medical imaging \cite{rajpurkar2017chexnet},
 it can even be used to solve partial differential equations (PDEs) \cite{RAISSI2019686, YU2022114823}.\\\\
-The problem investigated in this project is the 1 dimensional heat equation,
-The heat equation describes how temperature evolves and spreads through a certain medium over time.
-It is one of the simplest and most well-understood diffusion processes,
-making it a natural starting point for testing numerical and machine learning approaches.
-Since this equation possesses a well-known analytical solution,
-it provides a suitable benchmark for evaluating the performance of machine-learning-based solution methods.\\\\
-The implemented methods for solving the 1 dimensional heat equation were,
-the explicit euler method\cite{hjorthjensen_week43} and a physics informed neural network (PINN)\cite{cuomo2022scientific}.
-The explicit euler method is a straight forward way of solving PDEs,
-it uses Taylor series to approximate the value of a function in small steps.
-A PINN is a feedforward neural network designed to approximate a PDE,
-by incorperating physical laws directly into its costfunction.
-Instead of only using training data a PINN is also contrained by initial and boundary conditions,
-allowing the model to learn solutions that remain consistent with the physics of the problem.\\\\
-The remaining report is structured as follows:\\
-Section \ref{sec:Theory} "Theory", introduces the underlying theoretical aspects of the problem and methods implemented.\\
-Section \ref{sec:Results_and_Discussion} "Results and Discussion", delivers the results and gives an in debpt discussion of the aquired results.\\
-Section \ref{sec:Conclusion} "Conclusion", sums up the whole report and gives a final conclusion aquired from the results.
+In this project, the one-dimensional heat equation is investigated, which describes how temperature evolves and spreads through a medium over time. 
+Being one of the simplest and most well-understood diffusion processes, it serves as a natural test case for both numerical and machine learning methods. 
+Moreover, the availability of a well-known analytical solution makes it an ideal benchmark for evaluating the performance of machine-learning-based approaches.\\\\
+Two methods were implemented for solving the one dimensional heat equation:
+the explicit euler method\cite{hjorthjensen_week43} and a Physics-Informed Neural Network (PINN)\cite{cuomo2022scientific}.
+The explicit Euler method is a straightforward numerical technique that uses Taylor series to approximate function values in small time steps.
+In contrast, a PINN is a feedforward neural network that incorporates physical laws directly into its loss function. 
+By enforcing the initial and boundary conditions in addition to training data, the PINN learns solutions that are consistent with the underlying physics.\\\\
+The report is structured as follows:\\
+Section \ref{sec:Theory} "Theory", introduces the theoretical aspects of the problem and the methods employed.\\
+Section \ref{sec:Results_and_Discussion} "Results and Discussion", delivers the results and gives an in debpt analysis.\\
+Section \ref{sec:Conclusion} "Conclusion", summarizes the main results and insights of the study.
 %===========================================================
 \section{Theory}
 \label{sec:Theory}
