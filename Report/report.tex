@@ -50,8 +50,10 @@ This report aims to compare the performance of a traditional explicit finite-dif
 The comparison will focus on accuracy, computational efficiency, and the ability to generalize to different initial and boundary conditions.        
 %===========================================================
 \section{Theory}
-The physical problem under consideration is the one of the temperature gradient in a one-dimensional rod of lenght $L=1$, at $x=0$ and $x=1$.
-The problem is governed by the classical heat equation on the spatial domain $x\in(0,L)$ and for times $t>0$:
+
+\subsection{Analytical solution of the 1D heat equation}
+The physical problem under consideration is the temperature evolution in a one-dimensional rod of length $L=1$, with endpoints at $x=0$ and $x=1$.
+The governing equation is the classical heat equation on the spatial domain $x\in(0,L)$ and for times $t>0$:
 \begin{equation}
     \frac{\partial u}{\partial t}(x,t)
     =
@@ -69,20 +71,35 @@ and Dirichlet boundary conditions
     u(L,t)=0  \qquad t \ge 0.
 \end{equation}
 
-the solution can be obtained directly through separation of variables.
+The solution can be obtained directly through separation of variables.
 Let's assume a solution of the form
-\[
+$$
     u(x,t) = X(x)\,T(t),
-\]
+$$
 which, when substituted into the one-dimensional heat equation leads to
-\[
+$$
     \frac{1}{T(t)} \frac{dT}{dt} = \frac{1}{X(x)} \frac{d^2 X}{dx^2} = -\lambda,
-\]
-where \(\lambda\) is a separation constant. The spatial part satisfies the boundary-value problem
-\[
-    X''(x) + \lambda X(x) = 0, \quad X(0) = X(1) = 0.
-\]
-The eigenfunctions are \(X_n(x) = \sin(n \pi x)\) with corresponding eigenvalues \(\lambda_n = (n\pi)^2\).  
+$$
+where \(\lambda\) is a separation constant. To obtain nontrivial solutions satisfying homogeneous Dirichlet boundary conditions
+\(X(0)=X(L)=0\), one must take \(\lambda>0\).\\
+
+The spatial part satisfies
+\begin{equation}
+    X''(x) + \lambda X(x) = 0, \quad X(0) = X(L) = 0.
+\end{equation}
+This is a standard Sturm-Liouville problem whose nontrivial solutions exist for
+$$
+    \lambda_n = (\frac{n\pi}{L})^2, \quad n \in \mathbb{N},
+$$
+with corresponding eigenfunctions
+$$
+    X_n(x) = \sin(\frac{n\pi x}{L}).
+$$
+
+The temporal part satisfies
+$$
+    \frac{dT_n}{dt} + \lambda_n T_n = 0 \quad \Rightarrow \quad T_n(t) = e^{-\lambda_n t}.
+$$
 
 Given the initial condition \(u(x,0) = \sin(\pi x)\), only the first mode \(n=1\) is present, and the temporal part is
 \[
@@ -90,16 +107,19 @@ Given the initial condition \(u(x,0) = \sin(\pi x)\), only the first mode \(n=1\
 \]
 
 Therefore, the analytical solution is
-\[
-    u(x,t) = \sin(\pi x)\, e^{-\pi^2 t}.
-\]
-
-\textbf{This expression serves as the analytical reference solution used to validate both the explicit finite-difference solver and the PINN model.}
+\begin{equation}
+    u(x,t) = \sin(\pi x) \, e^{-\pi^2 t}.
+\end{equation}
+which is used as the reference solution throughout the report.
 
 \subsection{Forward Euler algorithm}
+To numerically approximate the solution of the heat equation, a time-stepping method is employed: the \textit{Forward Euler} explicit scheme. 
+This method discretizes both space and time and updates the solution iteratively based on finite-difference approximations of the derivatives. 
+The approach provides a straightforward way to compute the temperature evolution while allowing direct comparison with the analytical solution for validation purposes.\\\\
 
-A uniform spatial grid $x_i = i \, \Delta x$, $i = 0,\dots,N$ is introduced, and discrete time points $t_j = j \, \Delta t$, $j=0,1,2,\dots$.  
-The derivatives are approximated as:
+
+A uniform spatial grid $x_i = i \, \Delta x$, $i = 0,\dots,N$ is introduced, and discrete time points are defined as $t_j = j \, \Delta t$, $j=0,1,2,\dots$.  
+The temporal and spatial derivatives are approximated by:
 
 $$
 \frac{\partial u}{\partial t} \Big|_{x_i,t_j} \approx \frac{u(x_i,t_j + \Delta t) - u(x_i,t_j)}{\Delta t},
@@ -109,11 +129,11 @@ $$
 \frac{\partial^2 u}{\partial x^2} \Big|_{x_i,t_j} \approx \frac{u(x_i+\Delta x,t_j) - 2 u(x_i,t_j) + u(x_i-\Delta x,t_j)}{\Delta x^2}.
 $$
 
-Combining the above approximations, the explicit update formula reads:
+Combining the above approximations, the explicit update formula yields:
 $$
 u_i^{j+1} = u_i^j + \alpha \left( u_{i+1}^j - 2 u_i^j + u_{i-1}^j \right), \quad i = 1, \dots, N-1,
 $$
-where $\alpha = \Delta t / (\Delta x)^2$ and the boundary conditions are imposed as
+where $\alpha = \Delta t / (\Delta x)^2.$ The Dirichlet boundary conditions are imposed as
 $$
 u_0^j = u_N^j = 0, \quad \forall j.
 $$
