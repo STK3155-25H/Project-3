@@ -140,8 +140,6 @@ class FFNN(nn.Module):
         if lam_l2 > 0: optimizer_params['weight_decay'] = lam_l2
             
         optimizer = optimizer_cls(self.parameters(), **optimizer_params)
-        
-        # Updated AMP syntax
         scaler = torch.amp.GradScaler('cuda', enabled=use_amp and self.device.type == 'cuda')
 
         n_samples = X_t.size(0)
@@ -149,9 +147,14 @@ class FFNN(nn.Module):
         
         scores = { "train_errors": np.zeros(epochs), "val_errors": np.zeros(epochs) if val_set else None }
 
-        print(f"Training FFNN on {self.device} | AMP: {use_amp}")
+        print(f"┌── FFNN Training ───────────────────────────────────────┐")
+        print(f"│ Device: {str(self.device):<10} | AMP: {str(use_amp):<5} | Batches: {batches:<4} │")
+        print(f"└────────────────────────────────────────────────────────┘")
         
-        for e in tqdm(range(epochs)):
+        # Create progress bar
+        pbar = tqdm(range(epochs), desc="Training", unit="ep", ncols=100)
+        
+        for e in pbar:
             indices = torch.randperm(n_samples, device=self.device)
             X_shuffled, t_shuffled = X_t[indices], t_t[indices]
 
@@ -174,20 +177,30 @@ class FFNN(nn.Module):
                 scaler.step(optimizer)
                 scaler.update()
 
+            # --- Logging ---
+            # Evaluate periodically (or every epoch if fast enough)
             if e % 10 == 0 or e == epochs - 1:
                 with torch.no_grad():
+                    # Calculate Train Error
                     full_pred = self.forward(X_t)
                     train_err = self.cost_func(full_pred, t_t).item()
                     scores["train_errors"][e] = train_err
-                    log_str = f"Ep {e}: Train {train_err:.5f}"
+                    
+                    # Log Dictionary
+                    log_dict = {'Train': f"{train_err:.5f}"}
+
+                    # Calculate Val Error
                     if val_set:
                         val_pred = self.forward(X_val_t)
                         val_err = self.cost_func(val_pred, t_val_t).item()
                         scores["val_errors"][e] = val_err
-                        log_str += f" | Val {val_err:.5f}"
-                    sys.stdout.write(f"\r{log_str}")
-                    sys.stdout.flush()
+                        log_dict['Val'] = f"{val_err:.5f}"
+                    
+                    # Update progress bar description
+                    pbar.set_postfix(log_dict)
+            else:
+                # Interpolate scores for gaps to avoid zeros if needed, 
+                # or just carry forward previous logs.
+                pass
 
-        print("\nDone.")
         return scores
-

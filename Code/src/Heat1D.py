@@ -1,6 +1,6 @@
 import numpy as np
 from torch import nn
-from PINN import PINN
+from src import PINN
 # ------------------------------------------------------------------
 # 3. Heat1D Implementation (Wrapper)
 # ------------------------------------------------------------------

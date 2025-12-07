@@ -5,7 +5,7 @@ import torch
 from torch import nn
 from torch.optim import Optimizer
 from typing import Callable, Optional, Tuple, Dict, List, Union
-from FFNN import FFNN
+from src import FFNN
 from tqdm import tqdm
 # ------------------------------------------------------------------
 # 2. Optimized PINN (Overriding fit method correctly)
@@ -70,8 +70,6 @@ class PINN(FFNN):
         
         if optimizer_params is None: optimizer_params = {"lr": 1e-3}
         optimizer = optimizer_cls(self.parameters(), **optimizer_params)
-        
-        # Updated AMP syntax
         scaler = torch.amp.GradScaler('cuda', enabled=use_amp and self.device.type == 'cuda')
 
         n_f = X_f_t.size(0)
@@ -79,12 +77,21 @@ class PINN(FFNN):
         mse = nn.MSELoss()
         zeros = None 
 
-        print(f"PINN Training | BC Weight: {bc_weight} | Batch: {batch_size} | AMP: {use_amp}")
+        print(f"┌── PINN Training ───────────────────────────────────────┐")
+        print(f"│ BC Weight: {bc_weight:<6} | Batch: {batch_size:<5} | AMP: {str(use_amp):<5}   │")
+        print(f"└────────────────────────────────────────────────────────┘")
 
-        for e in tqdm(range(epochs)):
+        # TQDM Progress Bar
+        pbar = tqdm(range(epochs), desc="Solving PDE", unit="ep", ncols=120)
+
+        for e in pbar:
             perm = torch.randperm(n_f, device=self.device)
             X_f_shuffled = X_f_t[perm]
-            epoch_loss = 0.0
+            
+            # Track running losses for this epoch
+            running_pde_loss = 0.0
+            running_bc_loss = 0.0
+            running_total_loss = 0.0
 
             for i in range(0, n_f, batch_size):
                 X_batch = X_f_shuffled[i : i + batch_size]
@@ -100,26 +107,36 @@ class PINN(FFNN):
                     
                     pde_loss = mse(residual, zeros)
                     loss = pde_loss
+                    
+                    # BC Loss Calculation
+                    batch_bc_loss = torch.tensor(0.0, device=self.device)
                     if has_bc:
                         u_b_pred = self.forward(X_b_t)
-                        bc_loss = mse(u_b_pred, u_b_t)
-                        loss += bc_weight * bc_loss
+                        batch_bc_loss = mse(u_b_pred, u_b_t)
+                        loss += bc_weight * batch_bc_loss
 
                 scaler.scale(loss).backward()
-                
-                # Gradient Clipping is crucial for PINNs to avoid NaNs
                 scaler.unscale_(optimizer)
                 torch.nn.utils.clip_grad_norm_(self.parameters(), max_norm=1.0)
-                
                 scaler.step(optimizer)
                 scaler.update()
                 
-                epoch_loss += loss.item()
+                # Accumulate for logging
+                running_pde_loss += pde_loss.item()
+                running_bc_loss += batch_bc_loss.item()
+                running_total_loss += loss.item()
 
-            if e % 100 == 0:
-                sys.stdout.write(f"\rEpoch {e}/{epochs} | Loss: {epoch_loss/batches:.6f}")
-                sys.stdout.flush()
+            # Update Progress Bar with current Epoch Averages
+            # We normalize by the number of batches
+            num_updates = max(1, batches) 
+            
+            logs = {
+                "Loss": f"{running_total_loss/num_updates:.2e}",
+                "PDE": f"{running_pde_loss/num_updates:.2e}"
+            }
+            if has_bc:
+                logs["BC"] = f"{running_bc_loss/num_updates:.2e}"
+                
+            pbar.set_postfix(logs)
         
-        # Newline after training
-        print("")
         return {}
