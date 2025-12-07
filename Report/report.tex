@@ -59,7 +59,7 @@ it provides a suitable benchmark for evaluating the performance of machine-learn
 The implemented methods for solving the 1 dimensional heat equation were,
 the explicit euler method\cite{hjorthjensen_week43} and a physics informed neural network (PINN)\cite{cuomo2022scientific}.
 The explicit euler method is a straight forward way of solving PDEs,
-it uses Taylor series to approximate the value of a function in small time steps.
+it uses Taylor series to approximate the value of a function in small steps.
 A PINN is a feedforward neural network designed to approximate a PDE,
 by incorperating physical laws directly into its costfunction.
 Instead of only using training data a PINN is also contrained by initial and boundary conditions,
@@ -71,7 +71,6 @@ Section \ref{sec:Conclusion} "Conclusion", sums up the whole report and gives a 
 %===========================================================
 \section{Theory}
 \label{sec:Theory}
-\subsection{Analytical solution of the 1D heat equation}
 The physical problem under consideration is the temperature evolution in a one-dimensional rod of length $L=1$, with endpoints at $x=0$ and $x=1$.
 The governing equation is the classical heat equation on the spatial domain $x\in(0,L)$ and for times $t>0$:
 \begin{equation}
@@ -81,51 +80,46 @@ The governing equation is the classical heat equation on the spatial domain $x\i
 \end{equation}
 subject to initial condition
 \begin{equation}
-    u(x,0)=sen(\pi x) \qquad 0<x<L.
+    u(x,0)=\sin(\pi x) \qquad 0<x<L.
 \end{equation}
-
 and Dirichlet boundary conditions
 \begin{equation}
     u(0,t)=0, 
     \qquad
     u(L,t)=0  \qquad t \ge 0.
 \end{equation}
-
-The solution can be obtained directly through separation of variables.
-Let's assume a solution of the form
+\subsection{Analytical solution of the 1D heat equation}
+The analytical solution can be obtained directly through separation of variables.
+Let's assume a solution of the form:
 $$
     u(x,t) = X(x)\,T(t),
 $$
-which, when substituted into the one-dimensional heat equation leads to
+which, when substituted into the one-dimensional heat equation leads to:
 $$
     \frac{1}{T(t)} \frac{dT}{dt} = \frac{1}{X(x)} \frac{d^2 X}{dx^2} = -\lambda,
 $$
 where \(\lambda\) is a separation constant. To obtain nontrivial solutions satisfying homogeneous Dirichlet boundary conditions
 \(X(0)=X(L)=0\), one must take \(\lambda>0\).\\
-
 The spatial part satisfies
 \begin{equation}
     X''(x) + \lambda X(x) = 0, \quad X(0) = X(L) = 0.
 \end{equation}
 This is a standard Sturm-Liouville problem whose nontrivial solutions exist for
 $$
-    \lambda_n = (\frac{n\pi}{L})^2, \quad n \in \mathbb{N},
+    \lambda_n = \left(\frac{n\pi}{L}\right)^2, \quad n \in \mathbb{N},
 $$
 with corresponding eigenfunctions
 $$
-    X_n(x) = \sin(\frac{n\pi x}{L}).
+    X_n(x) = \sin\left(\frac{n\pi x}{L}\right).
 $$
-
 The temporal part satisfies
 $$
     \frac{dT_n}{dt} + \lambda_n T_n = 0 \quad \Rightarrow \quad T_n(t) = e^{-\lambda_n t}.
 $$
-
 Given the initial condition \(u(x,0) = \sin(\pi x)\), only the first mode \(n=1\) is present, and the temporal part is
 \[
     T_1(t) = e^{-\lambda_1 t} = e^{-\pi^2 t}.
 \]
-
 Therefore, the analytical solution is
 \begin{equation}
     u(x,t) = \sin(\pi x) \, e^{-\pi^2 t},
@@ -136,19 +130,14 @@ which is used as the reference solution throughout the report.
 To numerically approximate the solution of the heat equation, a time-stepping method is employed: the \textit{Forward Euler} explicit scheme. 
 This method discretizes both space and time and updates the solution iteratively based on finite-difference approximations of the derivatives. 
 The approach provides a straightforward way to compute the temperature evolution while allowing direct comparison with the analytical solution for validation purposes.\\\\
-
-
 A uniform spatial grid $x_i = i \, \Delta x$, $i = 0,\dots,N$ is introduced, and discrete time points are defined as $t_j = j \, \Delta t$, $j=0,1,2,\dots$.  
 The temporal and spatial derivatives are approximated by:
-
 $$
 \frac{\partial u}{\partial t} \Big|_{x_i,t_j} \approx \frac{u(x_i,t_j + \Delta t) - u(x_i,t_j)}{\Delta t},
 $$
-
 $$
 \frac{\partial^2 u}{\partial x^2} \Big|_{x_i,t_j} \approx \frac{u(x_i+\Delta x,t_j) - 2 u(x_i,t_j) + u(x_i-\Delta x,t_j)}{\Delta x^2}.
 $$
-
 Combining the above approximations, the explicit update formula yields:
 $$
 u_i^{j+1} = u_i^j + \alpha \left( u_{i+1}^j - 2 u_i^j + u_{i-1}^j \right), \quad i = 1, \dots, N-1,
@@ -157,23 +146,23 @@ where $\alpha = \Delta t / (\Delta x)^2.$ The Dirichlet boundary conditions are 
 $$
 u_0^j = u_N^j = 0, \quad \forall j.
 $$
-
 The scheme is stable provided
 \[
 \alpha = \frac{\Delta t}{(\Delta x)^2} \le \frac{1}{2}.
 \]
-
+The logic of the Forward Euler algorithm time step is depicted in algorithm \ref{alg:FEES}.
 \begin{algorithm}[H]
-\caption{Forward Euler explicit solver for 1D heat equation}
-\begin{algorithmic}[1]
-\Require $f(t, x)$ function of the model, $t_0$, $x_0$, step $h$, number of steps $N$
-\Ensure Approximations $\{x_k\}_{k=0}^N$
-\State $t \gets t_0$
-\State $x \gets x_0$
-\For{$k = 1$ to $N$}
-    \State $x \gets x + h \cdot f(t, x)$
-    \State $t \gets t + h$
-\EndFor
+    \caption{Forward Euler explicit solver for 1D heat equation}
+    \label{alg:FEES}
+    \begin{algorithmic}[1]
+    \Require $f(t, x)$ function of the model, $t_0$, $x_0$, step $h$, number of steps $N$
+    \Ensure Approximations $\{x_k\}_{k=0}^N$
+    \State $t \gets t_0$
+    \State $x \gets x_0$
+    \For{$k = 1$ to $N$}
+        \State $x \gets x + h \cdot f(t, x)$
+        \State $t \gets t + h$
+    \EndFor
 \end{algorithmic}
 \end{algorithm}
 
@@ -245,6 +234,7 @@ Compared to traditional numerical methods for solving partial differential equat
 %===========================================================
 \section{Conclusion}
 \label{sec:Conclusion}
+.
 %===========================================================
 \bibliographystyle{unsrt}
 \bibliography{references}
