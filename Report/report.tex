@@ -60,7 +60,7 @@ The implemented methods for solving the 1 dimensional heat equation were,
 the explicit euler method\cite{hjorthjensen_week43} and a physics informed neural network (PINN)\cite{cuomo2022scientific}.
 The explicit euler method is a straight forward way of solving PDEs,
 it uses Taylor series to approximate the value of a function in small steps.
-A PINN is a feedforward neural network designed to approximate a PDE,
+A PINN is a network designed to approximate a PDE,
 by incorperating physical laws directly into its costfunction.
 Instead of only using training data a PINN is also contrained by initial and boundary conditions,
 allowing the model to learn solutions that remain consistent with the physics of the problem.\\\\
@@ -167,58 +167,29 @@ The logic of the Forward Euler algorithm time step is depicted in algorithm \ref
 \end{algorithm}
 
 \subsection{Physics-Informed Neural Networks (PINNs)}
-Physics-Informed Neural Networks (PINNs) are neural architectures designed to approximate solutions of partial differential equations by embedding the governing physics directly into the learning objective. 
-For the one-dimensional heat equation, the PINN constructs a surrogate model \(u_\theta(x,t)\) that is continuously differentiable in space and time. 
-Through automatic differentiation, the network provides exact evaluations of the temporal derivative \(u_t\) and the spatial second derivative \(u_{xx}\), enabling the enforcement of the heat equation at arbitrary collocation points without relying on a predefined spatial or temporal mesh.
-
-Given input coordinates $(x,t)$, the network outputs the solution approximation \(u_\theta(x,t)\). Training proceeds by minimizing a loss that couples:
-\begin{itemize}
-    \item a data or boundary loss enforcing the prescribed conditions;
-    \item a physics loss penalizing deviations from the differential equation throughout the domain.
-\end{itemize}
-This means that instead of solving the heat equation directly, the PINN learns the solution by adjusting its network parameters to minimize a loss function. 
-Once trained, the network provides a differentiable solution at any point in space and time, without requiring a mesh.
-
-\subsubsection{Network architecture}
-The PINN architecture typically consists of multiple fully connected layers of neurons:
-\begin{itemize}
-    \item Input layer: receives the spatial coordinate \(x\) and time \(t\),
-    \item Hidden layers: apply nonlinear activation functions (e.g., \texttt{tanh}, \texttt{sigmoid}),
-    \item Output layer: produces the predicted temperature \(u(x,t)\).
-\end{itemize}   
-The network parameters (weights and biases) are denoted collectively as \(\theta\). 
-
-\subsubsection{Loss Function}
-
-The PINN is trained to minimize a composite loss function that enforces both the available data (initial and boundary conditions) and the underlying PDE. The loss function consists of two main components:
-
-\begin{enumerate}
-    \item \textbf{Data Loss} (\(\mathcal{L}_{data}\)):  
-    Measures the discrepancy between the PINN predictions and known values of the solution, e.g., initial condition \(u(x,0)\) and boundary conditions \(u(0,t)\), \(u(L,t)\).
-    
-    \item \textbf{Physics Loss} (\(\mathcal{L}_{physics}\)):  
-    Enforces the satisfaction of the heat equation by penalizing deviations from the PDE. The residual of the heat equation
-    \[
-        R(x,t;\theta) = \frac{\partial u_\theta}{\partial t} - \frac{\partial^2 u_\theta}{\partial x^2}
-    \]
-    is computed at a set of collocation points using automatic differentiation. The physics loss is then
-    \[
-        \mathcal{L}_{physics} = \frac{1}{N_r} \sum_{i=1}^{N_r} \left| R(x_i, t_i;\theta) \right|^2,
-    \]
-    where \(N_r\) is the number of residual points.
-\end{enumerate}
-
-The total loss is therefore
+Physics–Informed Neural Networks (PINNs) are a scientific machine learning technique used to solve problems involving Partial Differential Equations (PDEs)\cite{cuomo2022scientific}.
+PINNs approximate PDEs by including terms representing the initial and boundary conditions of the problem at hand,
+as well as the PDE residual at selected points in the domain.
+The most common architecture for a PINN is a Feed Forward Neural Network(FFNN),
+a torough investigation of FFNNs has been performed in our previous work\cite{Project2}.\\\\
+Unlike purely data-driven models, PINNs enforce the PDE along with initial and boundary conditions,
+producing a smooth, differentiable solution across the domain without requiring a predefined spatial or temporal mesh.
+Formally, for a PDE defined over a domain \(\Omega\) with boundary \(\partial \Omega\), the PINN constructs a surrogate solution \(u_\theta(x,t)\),
+parameterized by the network weights and biases \(\theta\).
+Automatic differentiation allows exact evaluation of derivatives such as \(u_t\) and \(u_{xx}\),
+which are needed to compute the PDE residual at any point in the domain.
+\subsubsection{Network Architecture}
+The surrogate model \(u_\theta(x,t)\) is implemented as a fully connected feedforward neural network (FFNN).
+The network consists of an input layer receiving the independent variables \((x,t)\),
+multiple hidden layers of neurons with nonlinear activation functions, and a single output neuron producing the approximate solution.  
+The hidden layers provide the expressive power necessary to capture complex spatial and temporal variations of the PDE solution.  
+All parameters of the network, weights and biases, are collectively denoted by \(\theta\) and are optimized during training.
+\subsubsection{Cost Function of the PINN}
+The PINN is trained by minimizing a loss function that enforces both the PDE and the boundary/initial conditions.  
+For the one-dimensional heat equation:
 \[
-\mathcal{L} = \mathcal{L}_{data} + \mathcal{L}_{physics}.
+u_t - \alpha u_{xx} = 0,
 \]
-
-\subsubsection{Training Procedure}
-
-The network parameters \(\theta\) are optimized using gradient-based algorithms such as \textbf{Adam?} to minimize the total loss function.  
-Once trained, the PINN provides a continuous approximation of the solution \(u(x,t)\) over the entire spatial and temporal domain, inherently satisfying the PDE and boundary/initial conditions.
-
-
 %===========================================================
 \section{Results and Discussion}
 \label{sec:Results_and_Discussion}
@@ -233,7 +204,6 @@ Once trained, the PINN provides a continuous approximation of the solution \(u(x
 %===========================================================
 \section{Conclusion}
 \label{sec:Conclusion}
-.
 %===========================================================
 \bibliographystyle{unsrt}
 \bibliography{references}
