@@ -167,20 +167,26 @@ The logic of the Forward Euler algorithm time step is depicted in algorithm \ref
 \end{algorithm}
 
 \subsection{Physics-Informed Neural Networks (PINNs)}
+Physics-Informed Neural Networks (PINNs) are neural architectures designed to approximate solutions of partial differential equations by embedding the governing physics directly into the learning objective. 
+For the one-dimensional heat equation, the PINN constructs a surrogate model \(u_\theta(x,t)\) that is continuously differentiable in space and time. 
+Through automatic differentiation, the network provides exact evaluations of the temporal derivative \(u_t\) and the spatial second derivative \(u_{xx}\), enabling the enforcement of the heat equation at arbitrary collocation points without relying on a predefined spatial or temporal mesh.
 
-Physics-Informed Neural Networks (PINNs) are a class of machine learning models that incorporate physical laws, represented by partial differential equations (PDEs), directly into the training of neural networks.  
-In the context of the one-dimensional heat equation, a PINN approximates the temperature distribution \(u(x,t)\) over the spatial domain and time.
+Given input coordinates $(x,t)$, the network outputs the solution approximation \(u_\theta(x,t)\). Training proceeds by minimizing a loss that couples:
+\begin{itemize}
+    \item a data or boundary loss enforcing the prescribed conditions;
+    \item a physics loss penalizing deviations from the differential equation throughout the domain.
+\end{itemize}
+This means that instead of solving the heat equation directly, the PINN learns the solution by adjusting its network parameters to minimize a loss function. 
+Once trained, the network provides a differentiable solution at any point in space and time, without requiring a mesh.
 
-\subsubsection{Network Architecture}
-
+\subsubsection{Network architecture}
 The PINN architecture typically consists of multiple fully connected layers of neurons:
 \begin{itemize}
     \item Input layer: receives the spatial coordinate \(x\) and time \(t\),
     \item Hidden layers: apply nonlinear activation functions (e.g., \texttt{tanh}, \texttt{sigmoid}),
     \item Output layer: produces the predicted temperature \(u(x,t)\).
-\end{itemize}
-
-The network parameters (weights and biases) are denoted collectively as \(\theta\).
+\end{itemize}   
+The network parameters (weights and biases) are denoted collectively as \(\theta\). 
 
 \subsubsection{Loss Function}
 
@@ -212,13 +218,6 @@ The total loss is therefore
 The network parameters \(\theta\) are optimized using gradient-based algorithms such as \textbf{Adam?} to minimize the total loss function.  
 Once trained, the PINN provides a continuous approximation of the solution \(u(x,t)\) over the entire spatial and temporal domain, inherently satisfying the PDE and boundary/initial conditions.
 
-\subsubsection{Advantages of PINNs}
-
-Physics-Informed Neural Networks (PINNs) distinguish themselves from conventional neural networks by incorporating prior knowledge of the underlying physical laws in the form of differential equations. This allows PINNs to make accurate predictions even beyond the range of the training data, while effectively handling sparse or noisy measurements. Unlike purely data-driven approaches, which rely solely on input-output relationships, PINNs leverage the known governing equations to regularize the solution, ensuring that the learned model captures the true underlying physical behavior rather than overfitting to noise.
-
-Compared to traditional numerical methods for solving partial differential equations, such as finite difference or finite element methods, PINNs offer several additional advantages. Being mesh-free, they do not require a predefined spatial grid, and they can approximate solutions to high-dimensional PDEs that are often intractable for classical methods. Moreover, PINNs are capable of inferring unknown model parameters, addressing ill-posed problems where boundary data might be incomplete, and naturally incorporating sparse or noisy measurements directly into the training process.
-
-\textbf{This theoretical foundation allows the PINN to solve the 1D heat equation in a data- and physics-driven manner, complementing classical numerical solvers.}
 
 %===========================================================
 \section{Results and Discussion}
