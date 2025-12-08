@@ -82,8 +82,8 @@ def main():
         bc_weight=5.0, # Stronger BC enforcement
         optimizer_cls=torch.optim.Adam,
         optimizer_params={"lr": 1e-3},
-        epochs=3000, 
-        batches=2, # Split into 2 batches
+        epochs=1500, 
+        batches=10, # Split into 2 batches
         use_amp=False # Keep False for NS (high order derivs unstable in fp16)
     )
 
