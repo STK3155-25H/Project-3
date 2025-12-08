@@ -2,7 +2,7 @@ import torch
 import torch.nn as nn
 import numpy as np
 # Adjust import to match your filename (e.g., from PINN import PINN)
-from PINN import PINN 
+from src import PINN 
 
 class NavierStokes2D(PINN):
     """
