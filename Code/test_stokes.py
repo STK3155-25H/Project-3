@@ -5,7 +5,7 @@ import numpy as np
 import torch
 import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
-from src.NavierStokes import NavierStokes2D
+from src import NavierStokes2D
 
 def main():
     # ---------------------------------------------------------
