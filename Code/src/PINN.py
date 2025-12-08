@@ -52,9 +52,6 @@ class PINN(FFNN):
         residual = self.equation(X, u, derivs)
         return residual if residual.dim() > 1 else residual.view(-1, 1)
 
-    # ------------------------------------------------------------------
-    # PINN Training Loop (Must be indented inside PINN class!)
-    # ------------------------------------------------------------------
     def fit(self, X_f, pde_func=None, X_b=None, u_b=None, bc_weight=1.0,
             optimizer_cls=torch.optim.Adam, optimizer_params=None,
             epochs=10000, batches=1, use_amp=False):
@@ -62,14 +59,24 @@ class PINN(FFNN):
         self.train()
         X_f_t = torch.as_tensor(X_f, dtype=torch.float32, device=self.device)
         has_bc = (X_b is not None and u_b is not None)
+        
         if has_bc:
             X_b_t = torch.as_tensor(X_b, dtype=torch.float32, device=self.device)
-            u_b_t = torch.as_tensor(u_b, dtype=torch.float32, device=self.device).view(-1, 1)
+            
+            # --- FIX FOR 2D/3D OUTPUTS (Navier Stokes) ---
+            # Do NOT indiscriminately flatten to (-1, 1). 
+            # Only flatten if input was 1D (scalar targets).
+            u_b_t = torch.as_tensor(u_b, dtype=torch.float32, device=self.device)
+            if u_b_t.ndim == 1:
+                u_b_t = u_b_t.view(-1, 1)
+            # If u_b_t is already (N, 3), we leave it alone.
+            # ----------------------------------------------
 
         _pde_func = pde_func if pde_func else (lambda x, m: m._default_pde_func(x))
         
         if optimizer_params is None: optimizer_params = {"lr": 1e-3}
         optimizer = optimizer_cls(self.parameters(), **optimizer_params)
+        
         scaler = torch.amp.GradScaler('cuda', enabled=use_amp and self.device.type == 'cuda')
 
         n_f = X_f_t.size(0)
@@ -77,21 +84,15 @@ class PINN(FFNN):
         mse = nn.MSELoss()
         zeros = None 
 
-        print(f"┌── PINN Training ───────────────────────────────────────┐")
-        print(f"│ BC Weight: {bc_weight:<6} | Batch: {batch_size:<5} | AMP: {str(use_amp):<5}   │")
-        print(f"└────────────────────────────────────────────────────────┘")
+        print(f"PINN Training | BC Weight: {bc_weight} | Batch: {batch_size} | AMP: {use_amp}")
 
-        # TQDM Progress Bar
-        pbar = tqdm(range(epochs), desc="Solving PDE", unit="ep", ncols=120)
+        from tqdm import tqdm
+        pbar = tqdm(range(epochs), desc="Solving PDE", unit="ep")
 
         for e in pbar:
             perm = torch.randperm(n_f, device=self.device)
             X_f_shuffled = X_f_t[perm]
-            
-            # Track running losses for this epoch
-            running_pde_loss = 0.0
-            running_bc_loss = 0.0
-            running_total_loss = 0.0
+            epoch_loss = 0.0
 
             for i in range(0, n_f, batch_size):
                 X_batch = X_f_shuffled[i : i + batch_size]
@@ -107,36 +108,23 @@ class PINN(FFNN):
                     
                     pde_loss = mse(residual, zeros)
                     loss = pde_loss
-                    
-                    # BC Loss Calculation
-                    batch_bc_loss = torch.tensor(0.0, device=self.device)
                     if has_bc:
                         u_b_pred = self.forward(X_b_t)
-                        batch_bc_loss = mse(u_b_pred, u_b_t)
-                        loss += bc_weight * batch_bc_loss
+                        # Now shapes should match: (N_b, 3) vs (N_b, 3)
+                        bc_loss = mse(u_b_pred, u_b_t)
+                        loss += bc_weight * bc_loss
 
                 scaler.scale(loss).backward()
+                
                 scaler.unscale_(optimizer)
                 torch.nn.utils.clip_grad_norm_(self.parameters(), max_norm=1.0)
+                
                 scaler.step(optimizer)
                 scaler.update()
                 
-                # Accumulate for logging
-                running_pde_loss += pde_loss.item()
-                running_bc_loss += batch_bc_loss.item()
-                running_total_loss += loss.item()
+                epoch_loss += loss.item()
 
-            # Update Progress Bar with current Epoch Averages
-            # We normalize by the number of batches
-            num_updates = max(1, batches) 
-            
-            logs = {
-                "Loss": f"{running_total_loss/num_updates:.2e}",
-                "PDE": f"{running_pde_loss/num_updates:.2e}"
-            }
-            if has_bc:
-                logs["BC"] = f"{running_bc_loss/num_updates:.2e}"
-                
-            pbar.set_postfix(logs)
-        
+            if e % 10 == 0:
+                pbar.set_postfix({"Loss": f"{epoch_loss/batches:.5f}"})
+
         return {}
