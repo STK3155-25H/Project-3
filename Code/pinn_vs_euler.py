@@ -22,8 +22,9 @@ def main():
         return np.exp(-alpha * (np.pi**2) * t) * np.sin(np.pi * x)
 
     u0_func = lambda x: np.sin(np.pi * x)
-    g0_func = lambda t: 0.0
-    gL_func = lambda t: 0.0
+    g0_func = lambda t: np.zeros_like(t)
+    gL_func = lambda t: np.zeros_like(t)
+
 
     # -------------------------------------------------------------
     # 1. Euler FD solver

@@ -40,12 +40,25 @@ class Heat1D(PINN):
     def sample_boundary(self, N_bc, g0_func, gL_func):
         t = np.random.rand(N_bc, 1) * self.T
         
-        # x=0
+        # x = 0
         X0 = np.hstack([np.zeros_like(t), t])
-        u0 = g0_func(t).reshape(-1, 1)
-        
-        # x=L
+        g0_val = g0_func(t)
+        g0_arr = np.asarray(g0_val)
+        if g0_arr.shape == ():  # scalar
+            g0_arr = np.full_like(t, g0_arr)
+        else:
+            g0_arr = g0_arr.reshape(-1, 1)
+        u0 = g0_arr
+    
+        # x = L
         XL = np.hstack([np.ones_like(t) * self.L, t])
-        uL = gL_func(t).reshape(-1, 1)
-        
+        gL_val = gL_func(t)
+        gL_arr = np.asarray(gL_val)
+        if gL_arr.shape == ():  # scalar
+            gL_arr = np.full_like(t, gL_arr)
+        else:
+            gL_arr = gL_arr.reshape(-1, 1)
+        uL = gL_arr
+    
         return np.vstack([X0, XL]), np.vstack([u0, uL])
+    
