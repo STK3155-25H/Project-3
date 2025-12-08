@@ -17,7 +17,7 @@ def main():
     L = 1.0
     T = 0.5
 
-    def u_exact(x, t):
+    def u_exact(x, t): 
         """Analytical solution evaluated on arrays x, scalar t."""
         return np.exp(-alpha * (np.pi**2) * t) * np.sin(np.pi * x)
 
@@ -47,7 +47,7 @@ def main():
         T=T,
         hidden_width=50,
         hidden_depth=3,
-        seed=1234,
+        seed=314,
     )
 
     # Interior PDE points
@@ -74,7 +74,7 @@ def main():
         bc_weight=1.0,
         optimizer_cls=torch.optim.Adam,
         optimizer_params={"lr": 1e-3},
-        epochs=5000,
+        epochs=1500,
         batches=10,
         use_amp=False,
     )
