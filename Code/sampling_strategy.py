@@ -8,41 +8,63 @@ import numpy as np
 import torch
 from torch import nn
 import matplotlib.pyplot as plt
+import pandas as pd
 
-from src import Heat1D  # Assumes Heat1D is exposed from src/__init__.py
+from src import Heat1D  # Heat1D must be exposed in src/__init__.py
+
 
 # -------------------------------------------------------------
-# Utility: analytic solution and validation grid
+# Analytic solution and grids
 # -------------------------------------------------------------
 def analytic_solution(x, t, alpha=1.0):
     """
     Exact solution for u_t = alpha u_xx with:
-      u(x,0) = sin(pi x), u(0,t)=u(1,t)=0
-    u(x,t) = exp(-alpha * pi^2 * t) * sin(pi x)
+        u(x,0) = sin(pi x),  u(0,t)=u(1,t)=0
     """
     return np.exp(-alpha * (np.pi ** 2) * t) * np.sin(np.pi * x)
 
 
-def generate_validation_grid(N=2000, alpha=1.0):
-    """
-    Generates a dense grid of (x, t) and returns:
-      X_val  : (N, 2) array of (x,t)
-      u_true : (N, 1) array of analytic solution
-    """
-    n_side = int(np.sqrt(N))
-    x = np.linspace(0.0, 1.0, n_side)
-    t = np.linspace(0.0, 1.0, n_side)
-    X, T = np.meshgrid(x, t)
-    X_flat = X.flatten().reshape(-1, 1)
-    T_flat = T.flatten().reshape(-1, 1)
+def make_xt_grid(L, T, n_x=101, n_t=101, alpha=1.0):
+    x = np.linspace(0.0, L, n_x)
+    t = np.linspace(0.0, T, n_t)
+    X_grid, T_grid = np.meshgrid(x, t)
+    X_flat = X_grid.flatten().reshape(-1, 1)
+    T_flat = T_grid.flatten().reshape(-1, 1)
+    X_in = np.hstack([X_flat, T_flat])
+    u_true_grid = analytic_solution(X_grid, T_grid, alpha=alpha)
+    return x, t, X_in, u_true_grid
 
-    X_val = np.hstack([X_flat, T_flat])
-    u_true = analytic_solution(X_flat, T_flat, alpha=alpha)
-    return X_val, u_true.reshape(-1, 1)
+
+def evaluate_model_on_grid(model, L, T, alpha, n_x=101, n_t=101):
+    device = model.device
+    x, t, X_in, u_true_grid = make_xt_grid(L, T, n_x=n_x, n_t=n_t, alpha=alpha)
+
+    with torch.no_grad():
+        X_t = torch.as_tensor(X_in, dtype=torch.float32, device=device)
+        u_pred_flat = model.forward(X_t).cpu().numpy().reshape(len(t), len(x))
+
+    error_grid = u_pred_flat - u_true_grid
+    mse_vs_t = np.mean(error_grid ** 2, axis=1)
+    global_mse = np.mean(error_grid ** 2)
+
+    X_t_res = torch.tensor(X_in, dtype=torch.float32, device=device, requires_grad=True)
+    residual_flat = model._default_pde_func(X_t_res)
+    residual_grid = residual_flat.detach().cpu().numpy().reshape(len(t), len(x))
+
+    return {
+        "x": x,
+        "t": t,
+        "u_true_grid": u_true_grid,
+        "u_pred_grid": u_pred_flat,
+        "error_grid": error_grid,
+        "mse_vs_t": mse_vs_t,
+        "global_mse": global_mse,
+        "residual_grid": residual_grid,
+    }
 
 
 # -------------------------------------------------------------
-# Training routine (same idea, but bc_weight fixed = 1)
+# Training loop (bc_weight fixed = 1)
 # -------------------------------------------------------------
 def train_pinn_sampling(
     model,
@@ -54,10 +76,6 @@ def train_pinn_sampling(
     lr=1e-3,
     bc_weight=1.0,
 ):
-    """
-    Training loop (PDE + bc_weight*BC) with history of
-      - total, PDE, BC losses per epoch.
-    """
     device = model.device
     mse = nn.MSELoss()
 
@@ -114,7 +132,7 @@ def train_pinn_sampling(
         history["bc"].append(epoch_bc)
         history["total"].append(epoch_total)
 
-        if (e + 1) % 100 == 0 or e == 0:
+        if (e + 1) % 200 == 0 or e == 0:
             print(
                 f"Epoch {e+1}/{epochs} | "
                 f"PDE: {epoch_pde:.4e} | BC: {epoch_bc:.4e} | Total: {epoch_total:.4e}"
@@ -127,7 +145,6 @@ def train_pinn_sampling(
 # Main experiment: sampling strategies
 # -------------------------------------------------------------
 def main():
-    # ----------------- Global settings -----------------
     SEED = 314
     np.random.seed(SEED)
     torch.manual_seed(SEED)
@@ -142,15 +159,17 @@ def main():
     epochs = 2000
     batches = 10
     lr = 1e-3
-    bc_weight = 1.0  # fixed here
+    bc_weight = 1.0
 
-    # Different sampling strategies (N_f, N_bc_total)
-    # N_bc_total = N_ic + N_bc_space; we split 50/50
+    # Different sampling strategies: (N_f, N_bc_total)
     sampling_strategies = [
         {"name": "interior_dominant", "N_f": 4000, "N_bc_total": 1000},
-        {"name": "balanced", "N_f": 2500, "N_bc_total": 2500},
+        {"name": "balanced",          "N_f": 2500, "N_bc_total": 2500},
         {"name": "boundary_dominant", "N_f": 1000, "N_bc_total": 4000},
     ]
+
+    n_x_grid = 101
+    n_t_grid = 101
 
     BASE_DIR = "Models_Sampling_Heat"
     OUTPUT_DIR = "Output_Sampling_Heat"
@@ -175,30 +194,29 @@ def main():
         "lr": lr,
         "bc_weight": bc_weight,
         "sampling_strategies": sampling_strategies,
+        "n_x_grid": n_x_grid,
+        "n_t_grid": n_t_grid,
     }
     with open(os.path.join(run_model_dir, "config.json"), "w") as f:
         json.dump(config, f, indent=4)
 
-    # Validation grid for interior error
-    X_val, u_val_true = generate_validation_grid(N=2000, alpha=alpha)
-
     summary_rows = []
+    mse_vs_t_all = {}  # name -> (t, mse_vs_t)
 
     for strat in sampling_strategies:
         name = strat["name"]
         N_f = strat["N_f"]
         N_bc_total = strat["N_bc_total"]
 
-        print("\n" + "=" * 70)
+        print("\n" + "=" * 80)
         print(f"Sampling strategy: {name}")
         print(f"  N_f = {N_f}, N_bc_total = {N_bc_total}")
-        print("=" * 70)
+        print("=" * 80)
 
-        # Split boundary total into IC and spatial BC in time
+        # Split BC into IC and spatial BC
         N_ic = N_bc_total // 2
-        N_bc_time = N_bc_total - N_ic  # if odd, BC gets the extra point
+        N_bc_time = N_bc_total - N_ic
 
-        # Instantiate model
         model = Heat1D(
             alpha=alpha,
             L=L,
@@ -208,10 +226,10 @@ def main():
             seed=SEED,
         )
 
-        # Interior collocation points
+        # Interior collocation
         X_f = model.sample_interior(N_f)
 
-        # IC & BC definitions
+        # IC & BC
         def ic_func(x):
             return np.sin(np.pi * x)
 
@@ -220,7 +238,6 @@ def main():
 
         X_ic, u_ic = model.sample_initial(N_ic, ic_func)
         X_bc, u_bc = model.sample_boundary(N_bc_time, bc_func, bc_func)
-
         X_b = np.vstack([X_ic, X_bc])
         u_b = np.vstack([u_ic, u_bc])
 
@@ -236,9 +253,7 @@ def main():
             bc_weight=bc_weight,
         )
 
-        # Save per-epoch losses for this strategy
-        import pandas as pd
-
+        # Save training history
         df_hist = pd.DataFrame(
             {
                 "epoch": np.arange(1, epochs + 1),
@@ -247,29 +262,51 @@ def main():
                 "bc_loss": history["bc"],
             }
         )
-        csv_loss_path = os.path.join(
-            run_output_dir, f"loss_history_sampling_{name}.csv"
+        df_hist.to_csv(
+            os.path.join(run_output_dir, f"loss_history_sampling_{name}.csv"),
+            index=False,
         )
-        df_hist.to_csv(csv_loss_path, index=False)
 
-        # Compute validation interior MSE
-        with torch.no_grad():
-            X_val_t = torch.as_tensor(
-                X_val, dtype=torch.float32, device=model.device
-            )
-            u_pred = model.forward(X_val_t).cpu().numpy()
+        # Evaluate on grid
+        eval_res = evaluate_model_on_grid(
+            model,
+            L=L,
+            T=T_final,
+            alpha=alpha,
+            n_x=n_x_grid,
+            n_t=n_t_grid,
+        )
 
-        interior_mse = np.mean((u_pred - u_val_true) ** 2)
+        x = eval_res["x"]
+        t = eval_res["t"]
+        error_grid = eval_res["error_grid"]
+        mse_vs_t = eval_res["mse_vs_t"]
+        global_mse = eval_res["global_mse"]
+        residual_grid = eval_res["residual_grid"]
 
-        # Fresh BC/IC validation set for this strategy
+        mse_vs_t_all[name] = (t, mse_vs_t)
+
+        # Save heatmaps as CSV
+        df_err = pd.DataFrame(error_grid, index=t, columns=x)
+        df_err.index.name = "t"
+        df_err.columns.name = "x"
+        df_err.to_csv(
+            os.path.join(run_output_dir, f"error_grid_sampling_{name}.csv")
+        )
+
+        df_res = pd.DataFrame(residual_grid, index=t, columns=x)
+        df_res.index.name = "t"
+        df_res.columns.name = "x"
+        df_res.to_csv(
+            os.path.join(run_output_dir, f"residual_grid_sampling_{name}.csv")
+        )
+
+        # BC/IC validation
         N_bc_val = 1000
         X_ic_val, u_ic_val = model.sample_initial(N_bc_val // 2, ic_func)
-        X_bc_val, u_bc_val = model.sample_boundary(
-            N_bc_val // 2, bc_func, bc_func
-        )
+        X_bc_val, u_bc_val = model.sample_boundary(N_bc_val // 2, bc_func, bc_func)
         X_b_val = np.vstack([X_ic_val, X_bc_val])
         u_b_val = np.vstack([u_ic_val, u_bc_val])
-        u_b_val_true = u_b_val
 
         with torch.no_grad():
             X_b_val_t = torch.as_tensor(
@@ -277,10 +314,10 @@ def main():
             )
             u_b_pred_val = model.forward(X_b_val_t).cpu().numpy()
 
-        bc_mse = np.mean((u_b_pred_val - u_b_val_true) ** 2)
+        bc_ic_mse = np.mean((u_b_pred_val - u_b_val) ** 2)
 
         print(
-            f"{name} | Interior MSE: {interior_mse:.4e} | BC/IC MSE: {bc_mse:.4e}"
+            f"{name} | Global interior MSE: {global_mse:.4e} | BC/IC MSE: {bc_ic_mse:.4e}"
         )
 
         summary_rows.append(
@@ -293,37 +330,116 @@ def main():
                 "final_total_loss": history["total"][-1],
                 "final_pde_loss": history["pde"][-1],
                 "final_bc_loss": history["bc"][-1],
-                "interior_val_mse": interior_mse,
-                "bc_ic_val_mse": bc_mse,
+                "global_interior_mse": global_mse,
+                "bc_ic_val_mse": bc_ic_mse,
             }
         )
 
-        # Plot losses for this strategy
-        plt.figure(figsize=(7, 4))
-        plt.plot(df_hist["epoch"], df_hist["pde_loss"], label="PDE loss")
-        plt.plot(df_hist["epoch"], df_hist["bc_loss"], label="BC loss")
-        plt.plot(df_hist["epoch"], df_hist["total_loss"], label="Total loss")
-        plt.xlabel("Epoch")
-        plt.ylabel("Loss")
-        plt.title(f"Loss curves — sampling: {name}")
-        plt.legend()
-        plt.grid(True)
-        plt.tight_layout()
-        plot_path = os.path.join(
-            run_output_dir, f"loss_curves_sampling_{name}.png"
+        # --- Visualizations for this strategy ---
+
+        # 1) Error heatmap
+        plt.figure(figsize=(7, 5))
+        vmax = np.max(np.abs(error_grid))
+        im = plt.imshow(
+            error_grid,
+            extent=[x[0], x[-1], t[-1], t[0]],
+            aspect="auto",
+            cmap="coolwarm",
+            vmin=-vmax,
+            vmax=vmax,
         )
-        plt.savefig(plot_path)
+        plt.colorbar(im, label="Error u_pred - u_true")
+        plt.xlabel("x")
+        plt.ylabel("t")
+        plt.title(f"Error heatmap (sampling={name})")
+        plt.tight_layout()
+        plt.savefig(
+            os.path.join(run_output_dir, f"error_heatmap_sampling_{name}.png")
+        )
         plt.close()
 
-    # Save summary CSV
-    import pandas as pd
+        # 2) Residual heatmap
+        res_sq = residual_grid ** 2
+        res_log = np.log10(res_sq + 1e-20)
+        plt.figure(figsize=(7, 5))
+        im = plt.imshow(
+            res_log,
+            extent=[x[0], x[-1], t[-1], t[0]],
+            aspect="auto",
+            cmap="viridis",
+        )
+        plt.colorbar(im, label="log10(residual^2)")
+        plt.xlabel("x")
+        plt.ylabel("t")
+        plt.title(f"PDE residual heatmap (sampling={name})")
+        plt.tight_layout()
+        plt.savefig(
+            os.path.join(run_output_dir, f"residual_heatmap_sampling_{name}.png")
+        )
+        plt.close()
 
+        # 3) MSE vs t curve
+        plt.figure(figsize=(6, 4))
+        plt.plot(t, mse_vs_t, lw=2)
+        plt.xlabel("t")
+        plt.ylabel("Spatial MSE")
+        plt.title(f"MSE(t) (sampling={name})")
+        plt.grid(True)
+        plt.tight_layout()
+        plt.savefig(
+            os.path.join(run_output_dir, f"mse_vs_t_sampling_{name}.png")
+        )
+        plt.close()
+
+    # ---- Aggregated visuals across strategies ----
     df_summary = pd.DataFrame(summary_rows)
     df_summary.to_csv(
         os.path.join(run_output_dir, "sampling_summary.csv"), index=False
     )
 
-    print("\nSampling experiment completed. Data saved in:", run_output_dir)
+    # 4) MSE(t) for all sampling strategies
+    plt.figure(figsize=(7, 5))
+    for name in mse_vs_t_all:
+        t, mse_vs_t = mse_vs_t_all[name]
+        plt.plot(t, mse_vs_t, lw=2, label=name)
+    plt.xlabel("t")
+    plt.ylabel("Spatial MSE")
+    plt.title("MSE(t) for different sampling strategies")
+    plt.grid(True)
+    plt.legend()
+    plt.tight_layout()
+    plt.savefig(
+        os.path.join(run_output_dir, "mse_vs_t_all_sampling.png")
+    )
+    plt.close()
+
+    # 5) Bar plot of global interior / BC-IC MSE vs strategy
+    x_pos = np.arange(len(df_summary))
+    width = 0.35
+    plt.figure(figsize=(7, 5))
+    plt.bar(
+        x_pos - width / 2,
+        df_summary["global_interior_mse"],
+        width,
+        label="Interior MSE",
+    )
+    plt.bar(
+        x_pos + width / 2,
+        df_summary["bc_ic_val_mse"],
+        width,
+        label="BC/IC MSE",
+    )
+    plt.xticks(x_pos, df_summary["strategy"], rotation=20)
+    plt.ylabel("MSE")
+    plt.title("Global errors vs sampling strategy")
+    plt.legend()
+    plt.tight_layout()
+    plt.savefig(
+        os.path.join(run_output_dir, "global_mse_vs_sampling.png")
+    )
+    plt.close()
+
+    print("\nSampling experiment completed. All data & plots in:", run_output_dir)
 
 
 if __name__ == "__main__":
