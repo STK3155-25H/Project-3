@@ -153,10 +153,10 @@ torch.manual_seed(SEED)
 ALPHA = 0.2
 N_COLLOCATION = 2000
 N_BOUNDARY = 500
-NOISE_BC = 0.00  # Complexity factor: Noisy Boundary
+NOISE_BC = 0.03  # Complexity factor: Noisy Boundary
 
 # Training settings
-epochs = 1000
+epochs = 3000
 batches = 10     
 lr = 0.005
 activation_names = ['Tanh', 'ReLU', 'GELU'] # Add others if needed
