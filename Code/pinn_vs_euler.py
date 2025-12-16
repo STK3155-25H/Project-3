@@ -6,7 +6,7 @@ import torch
 import matplotlib.pyplot as plt
 
 from src.Heat1D import Heat1D           # adatta se il modulo ha nome diverso
-from src.euler_heat import EulerHeat1D  # la classe EulerHeat1D definita prima
+from src.Euler import EulerHeat1D  # la classe EulerHeat1D definita prima
 
 
 def main():
@@ -154,16 +154,34 @@ def main():
     # -------------------------------------------------------------
     # 7. Plot MSE vs time
     # -------------------------------------------------------------
+
     plt.figure(figsize=(8, 5))
-    plt.plot(t, mse_euler_time, label="Euler FD", linewidth=2)
-    plt.plot(t, mse_pinn_time, label="PINN", linewidth=2)
-    plt.xlabel("Time t")
-    plt.ylabel("MSE over spatial grid")
+    
+    # First axis for Euler
+    fig, ax1 = plt.subplots(figsize=(8,5))
+    ax1.plot(t, mse_euler_time, color='blue', linewidth=2, label='Euler FD')
+    ax1.set_xlabel("Time t")
+    ax1.set_ylabel("Euler MSE", color='blue')
+    ax1.tick_params(axis='y', labelcolor='blue')
+    ax1.grid(True)
+
+    # Second axis for PINN
+    ax2 = ax1.twinx()
+    ax2.plot(t, mse_pinn_time, color='red', linewidth=2, label='PINN')
+    ax2.set_ylabel("PINN MSE", color='red')
+    ax2.tick_params(axis='y', labelcolor='red')
+
+    # Title
     plt.title("MSE vs Time: Euler vs PINN (1D Heat Equation)")
-    plt.legend()
-    plt.grid(True)
+
+    # Optional: combined legend
+    lines_1, labels_1 = ax1.get_legend_handles_labels()
+    lines_2, labels_2 = ax2.get_legend_handles_labels()
+    ax1.legend(lines_1 + lines_2, labels_1 + labels_2, loc='upper right')
+
     plt.tight_layout()
-    plt.savefig(os.path.join(out_dir, "mse_vs_time.png"), dpi=300)
+    plt.savefig(os.path.join(out_dir, "mse_vs_time_dual_axis.png"), dpi=300)
+    plt.show()
 
     # -------------------------------------------------------------
     # 8. Heatmap MSE Euler
