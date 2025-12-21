@@ -1,6 +1,6 @@
 .PHONY: all bc_weight complexity pinn_vs_euler sampling stokes clean
 
-PYTHON := python
+PYTHON := python3
 
 all: bc_weight complexity pinn_vs_euler sampling stokes
 
