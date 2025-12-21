@@ -1,10 +1,8 @@
-# Project 3: Solving the Diffusion Equation Using Numerical Methods and Neural Networks
+# Project 3: Solving the Diffusion Equation and Navier-Stokes
 
 ## Overview
 
-This repository contains the implementation and report for Project 3 in the course FYS-STK3155 (Applied Data Analysis and Machine Learning) at the University of Oslo (UiO), Autumn 2025. The project focuses on solving the one-dimensional diffusion equation using a traditional explicit finite difference scheme and modern machine learning techniques, specifically neural networks (such as Physics-Informed Neural Networks or similar approaches).
-
-The diffusion equation models phenomena like heat transfer or particle diffusion. We compare the accuracy, efficiency, and limitations of classical numerical methods against neural network-based solvers.
+This repository contains the implementation and report for Project 3 in the course FYS-STK3155 (Applied Data Analysis and Machine Learning) at the University of Oslo (UiO). The project focuses on solving the **1D Diffusion Equation** and the **2D Navier-Stokes Equation (Lid-Driven Cavity)** using Physics-Informed Neural Networks (PINNs) and comparing them with numerical methods like explicit finite difference schemes.
 
 ## Contributors
 
@@ -14,59 +12,81 @@ The diffusion equation models phenomena like heat transfer or particle diffusion
 
 ## Repository Structure
 
-- **`Code/`**: Directory containing Python code, including scripts and Jupyter notebooks for implementing the explicit scheme, neural network models, data generation, and visualizations.
-- **`Report/`**: Directory with LaTeX source files for the project report, including figures, bibliography, and the compiled PDF (if available).
-- **`.gitignore`**: Git ignore file to exclude unnecessary files (e.g., temporary files, virtual environments).
-- **`requirements.txt`**: List of Python dependencies required to run the code.
+- **`Code/`**: Contains all source code and experiment scripts.
+    - **`Code/src/`**: Core implementation of models (`Heat1D`, `NavierStokes2D`, `PINN`).
+    - **`Code/bc_weight.py`**: Experiment analyzing the effect of boundary condition weights.
+    - **`Code/complexity_analysis.py`**: Analysis of model complexity (depth/width) vs accuracy.
+    - **`Code/pinn_vs_euler.py`**: Comparison between PINN and Euler explicit method.
+    - **`Code/sampling_strategy.py`**: Study of different collocation point sampling strategies.
+    - **`Code/test_stokes.py`**: Simulation of the 2D Lid-Driven Cavity flow.
+- **`Report/`**: LaTeX source and compiled PDF of the project report.
+- **`output/`**: (Generated) Directory where all experiment results, models, and plots are saved.
+- **`Makefile`**: Automation script to run experiments.
+- **`requirements.txt`**: Python dependencies.
 
 ## Installation
 
-To set up the environment and run the code:
-
 1. Clone the repository:
-   ```
+   ```bash
    git clone https://github.com/STK3155-25H/Project-3.git
    cd Project-3
    ```
 
-2. Create a virtual environment (optional but recommended):
-   ```
+2. Create a virtual environment (optional):
+   ```bash
    python -m venv venv
    source venv/bin/activate  # On Windows: venv\Scripts\activate
    ```
 
 3. Install dependencies:
-   ```
+   ```bash
    pip install -r requirements.txt
    ```
 
-The project primarily uses Python libraries such as NumPy, SciPy, Matplotlib for numerical computations and visualizations, and potentially PyTorch or TensorFlow for neural networks (depending on the specific implementation).
-
 ## Usage
 
-1. Navigate to the `Code/` directory.
-2. Open and run the Jupyter notebooks (e.g., via `jupyter notebook`) or execute Python scripts directly.
-   - Example: Run the explicit scheme simulation.
-   - Train and evaluate the neural network model on the diffusion equation.
-3. For the report, navigate to `Report/` and compile the LaTeX file (e.g., `pdflatex report.tex`) to generate the PDF.
+You can run experiments using the provided `Makefile` from the **root directory**.
 
-Results include comparisons of solutions from both methods, error analysis, and discussions on hyperparameters.
+### Using Make
+Run all experiments:
+```bash
+make all
+```
 
-## Project Objectives
+Run specific experiments:
+```bash
+make bc_weight      # Run BC weight analysis
+make complexity     # Run complexity analysis
+make pinn_vs_euler  # Run PINN vs Euler comparison
+make sampling       # Run sampling strategy analysis
+make stokes         # Run Navier-Stokes simulation
+```
 
-- Implement an explicit finite difference method for the 1D diffusion equation.
-- Develop a neural network to approximate the solution, possibly using loss functions that incorporate the PDE residuals.
-- Analyze stability, accuracy, and computational cost.
-- Visualize results and discuss findings in the report.
+Clean output directory:
+```bash
+make clean
+```
+
+### Manual Execution
+If you don't have `make` installed, you can run the scripts directly using Python. The output will still be organized in the `output/` directory in the root.
+
+```bash
+python Code/bc_weight.py
+python Code/complexity_analysis.py
+python Code/pinn_vs_euler.py
+# ... etc
+```
+
+## Experiments Description
+
+- **`bc_weight.py`**: Investigates how changing the weight of the boundary condition term in the loss function affects convergence and accuracy.
+- **`complexity_analysis.py`**: Grid search over neural network depth and width to analyze the trade-off between computational complexity and error.
+- **`pinn_vs_euler.py`**: Direct comparison of the PINN solution against a standard Euler explicit finite difference solver for the Heat Equation.
+- **`sampling_strategy.py`**: Tests different ratios of interior vs. boundary collocation points to find optimal sampling strategies.
+- **`test_stokes.py`**: Solves the 2D Navier-Stokes equations for the Lid-Driven Cavity problem and generates a velocity magnitude animation.
 
 ## References
 
 - Course materials from FYS-STK3155, University of Oslo.
-- Project description: [Project 3 on Machine Learning](https://compphysics.github.io/MachineLearning/doc/Projects/2023/Project3/html/Project3.html) (adapted for 2025).
-- Relevant literature on PINNs (Physics-Informed Neural Networks) and numerical PDE solvers.
+- Project description: [Project 3 on Machine Learning](https://compphysics.github.io/MachineLearning/doc/Projects/2023/Project3/html/Project3.html) (adapted).
 
-For any questions, contact the contributors via UiO email.
-
---- 
-
-This project was submitted on December 18, 2025, meeting the course deadline.

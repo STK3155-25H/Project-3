@@ -6,6 +6,7 @@ import torch
 import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
 from src import NavierStokes2D
+import os
 
 def main():
     # ---------------------------------------------------------
@@ -143,8 +144,11 @@ def main():
         return cax,
 
     anim = FuncAnimation(fig, update, frames=50, interval=100)
-    anim.save("lid_driven_cavity.gif", writer='pillow', fps=15)
-    print("Saved lid_driven_cavity.gif")
+
+    output_dir = os.path.join("output", "stokes")
+    os.makedirs(output_dir, exist_ok=True)
+    anim.save(os.path.join(output_dir, "lid_driven_cavity.gif"), writer='pillow', fps=15)
+    print(f"Saved lid_driven_cavity.gif to {output_dir}")
 
 if __name__ == "__main__":
     main()

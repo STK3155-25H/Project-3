@@ -165,8 +165,8 @@ n_perceptrons_list = [10, 20, 35, 50, 70]
 LAST_N = 30     # <--- LAST N PARAMETER
 
 # Base folders
-BASE_DIR = "Models_Heat"
-OUTPUT_DIR = "Output_Complexity_Heat"
+BASE_DIR = os.path.join("output", "complexity", "models")
+OUTPUT_DIR = os.path.join("output", "complexity", "results")
 os.makedirs(BASE_DIR, exist_ok=True)
 os.makedirs(OUTPUT_DIR, exist_ok=True)
 

@@ -31,7 +31,7 @@ def main():
     gL_func = lambda t: np.zeros_like(t)
 
     # Cartella di output
-    out_dir = "output_euler"
+    out_dir = os.path.join("output", "pinn_vs_euler")
     os.makedirs(out_dir, exist_ok=True)
 
     # -------------------------------------------------------------

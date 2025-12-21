@@ -204,8 +204,8 @@ def main():
     n_t_grid = 101
 
     # Output dirs
-    BASE_DIR = "Models_BCWeight_Heat"
-    OUTPUT_DIR = "Output_BCWeight_Heat"
+    BASE_DIR = os.path.join("output", "bc_weight", "models")
+    OUTPUT_DIR = os.path.join("output", "bc_weight", "results")
     os.makedirs(BASE_DIR, exist_ok=True)
     os.makedirs(OUTPUT_DIR, exist_ok=True)
 

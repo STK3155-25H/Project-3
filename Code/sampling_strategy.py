@@ -171,8 +171,8 @@ def main():
     n_x_grid = 101
     n_t_grid = 101
 
-    BASE_DIR = "Models_Sampling_Heat"
-    OUTPUT_DIR = "Output_Sampling_Heat"
+    BASE_DIR = os.path.join("output", "sampling", "models")
+    OUTPUT_DIR = os.path.join("output", "sampling", "results")
     os.makedirs(BASE_DIR, exist_ok=True)
     os.makedirs(OUTPUT_DIR, exist_ok=True)
 
