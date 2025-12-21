@@ -1,0 +1,328 @@
+\documentclass[
+ reprint,            % two-column layout
+ amsmath,amssymb,
+ aps,
+]{revtex4-2}
+%===========================================================
+% Packages
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{chngcntr}
+\usepackage{tikz}
+\usepackage{hyperref}
+\usepackage{caption}
+\captionsetup{hypcap=true}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{booktabs}
+\usepackage{pgfplotstable}
+\pgfplotsset{compat=1.18}
+\usepgfplotslibrary{colorbrewer}
+\pgfplotsset{cycle list/Set1-8}
+\usepackage{xcolor}
+\usepackage{amsmath, amssymb}
+%===========================================================
+\begin{document}
+\raggedbottom
+\title{Solving the Heat Equation with Physics-Informed Neural Networks}
+\author{Stan Daniels}
+\author{Francesco Minisini}
+\author{Teresa Ghirlandi}
+\affiliation{University of Oslo \\ Data Analysis and Machine Learning (FYS-STK3155/FYS4155)}
+\date{december 15, 2025}
+%===========================================================
+\begin{abstract}
+    This work compares a classical numerical method and a machine learning approach for solving the one-dimensional heat equation. Specifically, the explicit Forward Euler scheme and a Physics-Informed Neural Network (PINN) are evaluated against the analytical solution using the mean squared error (MSE) as the primary accuracy metric. The Forward Euler method serves as a reliable baseline and achieves errors on the order of $10^{-10}$ under stable discretization. The PINN approach is systematically analyzed with respect to network depth, width, activation function (ReLU, GeLU, and tanh), and the distribution of collocation points. The results show that increasing network complexity consistently degrades PINN performance due to optimization difficulties and challenges in enforcing the PDE residual. Among the tested activation functions, tanh and GeLU achieve the lowest errors for low-complexity architectures, while ReLU exhibits greater stability across a wider range of configurations. Furthermore, a boundary-dominant collocation strategy produces the lowest MSE, whereas balanced sampling performs worst. Overall, the study demonstrates that while PINNs offer flexible, mesh-free approximations, classical numerical methods remain superior for simple, well-posed partial differential equations.
+\end{abstract}
+
+\maketitle
+%===========================================================
+\section{Introduction}
+\label{sec:Introduction}
+Advances in computing power, algorithm design, and the availability of large datasets have made machine learning an increasingly practical and powerful tool for solving complex problems across a wide range of disciplines. Modern machine learning models are capable of efficiently handling tasks that were previously computationally intensive or infeasible, and have demonstrated remarkable performance in areas such as protein structure prediction \cite{jumper2021highly}, image classification \cite{krizhevsky2012imagenet}, medical imaging \cite{rajpurkar2017chexnet}, and even in scientific computing applications, including the approximation and solution of partial differential equations (PDEs) \cite{RAISSI2019686, YU2022114823}. These developments have opened new avenues for integrating data-driven techniques with classical numerical methods, enabling faster and more flexible modeling of complex physical systems.\\\\
+In this project, we focus on the one-dimensional heat equation, a canonical PDE that models the diffusion of temperature through a medium over time. The heat equation is one of the simplest yet most fundamental examples of a diffusion process, making it an ideal test case for both traditional numerical methods and modern machine learning approaches. Its well-understood behavior and the availability of a closed-form analytical solution allow for precise benchmarking and validation of approximate solutions. Studying this problem provides insights into the capabilities and limitations of different solution strategies, particularly in terms of accuracy, computational cost, and scalability.\\\\
+Two distinct methods are implemented for solving the one-dimensional heat equation in this work: the explicit Euler method \cite{hjorthjensen_week43} and a Physics-Informed Neural Network (PINN) \cite{cuomo2022scientific}. The explicit Euler method is a classical, time-stepping numerical approach that approximates the evolution of the solution using Taylor expansions, providing a simple and reliable baseline. In contrast, a PINN is a feedforward neural network designed to approximate the solution of a PDE by embedding the governing physical laws directly into its loss function. By simultaneously enforcing the initial and boundary conditions and minimizing the residual of the PDE across the domain, a PINN can learn solutions that are consistent with the underlying physics without relying on dense simulation data or pre-defined grids. This combination of data-driven approximation with physics-based constraints offers a flexible and mesh-free alternative to traditional numerical schemes.\\\\
+The primary goal of this project is to compare and analyze the performance of these two methods in solving the one-dimensional heat equation. The study focuses not only on solution accuracy but also on the influence of network architecture, activation functions, and training parameters on the performance of the PINN. By doing so, we aim to provide a deeper understanding of how physics-informed machine learning models can be effectively applied to classical PDE problems.\\\\
+The structure of this report is as follows: \\
+Section \ref{sec:Theory}, ``Theory,'' introduces the theoretical foundations of the one-dimensional heat equation, the explicit Euler method, and the design of Physics-Informed Neural Networks. \\
+Section \ref{sec:Results_and_Discussion}, ``Results and Discussion,'' presents the results obtained from both methods, provides detailed analysis, and discusses the impact of network complexity and activation functions on PINN performance. \\
+Section \ref{sec:Conclusion}, ``Conclusion,'' summarizes the main findings, highlights the limitations of the current study, and suggests directions for future research.
+%===========================================================
+\section{Theory}
+\label{sec:Theory}
+The physical problem under consideration is the temporal evolution of temperature in a one-dimensional rod of length $L=1$, with endpoints located at $x=0$ and $x=1$. The temperature distribution along the rod, denoted by $u(x,t)$, is governed by the classical heat equation, which describes the diffusion of heat in a medium:
+\begin{equation}
+    \frac{\partial u}{\partial t}(x,t)
+    =
+    \frac{\partial^2 u}{\partial x^2}(x,t)
+\end{equation}
+where $\partial u/\partial t$ represents the rate of change of temperature with time, and $\partial^2 u/\partial x^2$ is the spatial second derivative representing heat diffusion along the rod. The system is subject to an initial condition specifying the temperature distribution at time $t=0$:
+\begin{equation}
+    u(x,0)=\sin(\pi x) \qquad 0<x<L.
+\end{equation}
+and homogeneous Dirichlet boundary conditions at the endpoints, which enforce that the temperature is held fixed at zero at both ends of the rod for all times $t \ge 0$:
+\begin{equation}
+    u(0,t)=0, 
+    \qquad
+    u(L,t)=0  \qquad t \ge 0.
+\end{equation}
+\subsection{Analytical solution of the 1D heat equation}
+The analytical solution of the one-dimensional heat equation can be obtained using the method of separation of variables. We assume a solution of the form
+$$
+    u(x,t) = X(x)\,T(t),
+$$
+where \(X(x)\) depends only on space and \(T(t)\) depends only on time. Substituting this ansatz into the heat equation leads to:
+$$
+    \frac{1}{T(t)} \frac{dT}{dt} = \frac{1}{X(x)} \frac{d^2 X}{dx^2} = -\lambda,
+$$
+where \(\lambda\) is a separation constant. To obtain nontrivial solutions satisfying homogeneous Dirichlet boundary conditions
+\(X(0)=X(L)=0\), one must take \(\lambda>0\).\\
+The spatial part satisfies:
+\begin{equation}
+    X''(x) + \lambda X(x) = 0, \quad X(0) = X(L) = 0.
+\end{equation}
+This is a standard Sturm-Liouville problem whose nontrivial solutions exist for:
+$$
+    \lambda_n = \left(\frac{n\pi}{L}\right)^2, \quad n \in \mathbb{N},
+$$
+with corresponding eigenfunctions:
+$$
+    X_n(x) = \sin\left(\frac{n\pi x}{L}\right).
+$$
+The temporal part satisfies:
+$$
+    \frac{dT_n}{dt} + \lambda_n T_n = 0 \quad \Rightarrow \quad T_n(t) = e^{-\lambda_n t}.
+$$
+Given the initial condition \(u(x,0) = \sin(\pi x)\), only the first mode \(n=1\) is present, and the temporal part is:
+\[
+    T_1(t) = e^{-\lambda_1 t} = e^{-\pi^2 t}.
+\]
+Combining the spatial and temporal parts, the analytical solution is:
+\begin{equation}
+    u(x,t) = \sin(\pi x) \, e^{-\pi^2 t},
+\end{equation}
+which serves as the reference solution throughout this report for evaluating the accuracy of numerical and machine learning-based methods.
+\subsection{Forward Euler algorithm}
+To numerically approximate the solution of the heat equation, a time-stepping method is employed: the \textit{Forward Euler} explicit scheme. This method discretizes both space and time and updates the solution iteratively using finite-difference approximations of the derivatives. It provides a simple and computationally efficient way to simulate temperature evolution over time, while allowing direct comparison with the analytical solution for validation and error analysis.\\\\
+A uniform spatial grid is introduced as:
+\[
+x_i = i \, \Delta x, \quad i = 0, \dots, N,
+\]
+and discrete time points as:
+\[
+t_j = j \, \Delta t, \quad j = 0,1,2, \dots.
+\]
+The temporal and spatial derivatives are approximated using finite differences:
+$$
+\frac{\partial u}{\partial t} \Big|_{x_i,t_j} \approx \frac{u(x_i,t_j + \Delta t) - u(x_i,t_j)}{\Delta t},
+$$
+$$
+\frac{\partial^2 u}{\partial x^2} \Big|_{x_i,t_j} \approx \frac{u(x_i+\Delta x,t_j) - 2 u(x_i,t_j) + u(x_i-\Delta x,t_j)}{\Delta x^2}.
+$$
+Combining the above approximations, the explicit update formula yields:
+$$
+u_i^{j+1} = u_i^j + \alpha \left( u_{i+1}^j - 2 u_i^j + u_{i-1}^j \right), \quad i = 1, \dots, N-1,
+$$
+where $\alpha = \Delta t / (\Delta x)^2.$ The Dirichlet boundary conditions are imposed at each time step as:
+$$
+u_0^j = u_N^j = 0, \quad \forall j.
+$$
+The stability of this explicit scheme requires that:
+\[
+\alpha = \frac{\Delta t}{(\Delta x)^2} \le \frac{1}{2}.
+\]
+This ensures that the numerical solution remains bounded and does not exhibit oscillations or blow-up over time. The logic of the Forward Euler algorithm can be summarized in Algorithm \ref{alg:FEES}, which iteratively updates the solution based on the derivative of the state function at the current time step.
+\begin{algorithm}[H]
+    \caption{Forward Euler explicit solver for 1D heat equation}
+    \label{alg:FEES}
+    \begin{algorithmic}[1]
+    \Require $f(t, x)$ function of the model, $t_0$, $x_0$, step $h$, number of steps $N$
+    \Ensure Approximations $\{x_k\}_{k=0}^N$
+    \State $t \gets t_0$
+    \State $x \gets x_0$
+    \For{$k = 1$ to $N$}
+        \State $x \gets x + h \cdot f(t, x)$
+        \State $t \gets t + h$
+    \EndFor
+\end{algorithmic}
+\end{algorithm}
+\subsection{Physics-Informed Neural Networks (PINNs)}
+Physics–Informed Neural Networks (PINNs) are a scientific machine learning technique used to solve problems involving Partial Differential Equations (PDEs)\cite{cuomo2022scientific}.
+PINNs are implemented in this work using the PyTorch deep learning framework \cite{pytorch}, which provides automatic differentiation and efficient optimization capabilities.
+Instead of relying on labelled data from simulations or experiments, PINNs approximate the solution by training a neural network to minimize a loss function that encodes the physics of the problem. In practice, the loss combines contributions from the initial and boundary conditions defined on the boundary, together with the residual of the governing PDE computed at selected collocation points within the domain. A PINN is typically implemented as a Feed-Forward Neural Network (FFNN), whose architecture has been analyzed in our previous work \cite{Project2}. \\\\
+Unlike purely data-driven models, PINNs enforce the governing PDE together with the associated initial and boundary conditions, producing a smooth and differentiable approximation of the solution across the entire domain without relying on a predefined spatial or temporal mesh. Consider a PDE defined over a domain $\Omega$ with boundary $\partial \Omega$. The PINN constructs a surrogate solution $u_\theta(x,t)$, where $\theta$ denotes the trainable parameters of the neural network. Through automatic differentiation, the network can compute derivatives such as $u_t$ and $u_{xx}$ exactly, enabling the evaluation of the PDE residual at arbitrarily chosen collocation points within the domain. This process ensures that the learned solution remains consistent with the underlying physics throughout training.
+\subsubsection{Network Architecture}
+The surrogate solution \(u_\theta(x,t)\) is represented by a fully connected feedforward neural network (FFNN).  
+The network takes the independent variables \((x,t)\) as input and propagates them through several hidden layers composed of neurons with nonlinear activation functions, such as ReLU and tanh. These nonlinear transformations enable the network to approximate complex functional relationships and to represent the spatial and temporal features required by the heat equation.  
+The architecture terminates with a single output neuron that returns the network's estimate of the solution at the given point.\\\\
+All trainable quantities, including the weights and biases of every layer, are collected in the parameter set \(\theta\), which is optimized during training to minimize the PINN loss.\\\\
+\subsubsection{Activation Function}
+\label{subsubsec:Activation_Function}
+In this project, three types of activation functions are employed: ReLU, tanh, and GeLU. The ReLU activation is discussed in our previous work \cite{Project2}.\\ The \textbf{tanh} function, defined as:
+$$\tanh(x) = \frac{e^x - e^{-x}}{e^x + e^{-x}},$$
+maps inputs to the range \((-1,1)\). This function produces outputs that are symmetric around zero, which often improves convergence during training compared to activation functions with strictly positive outputs, such as the sigmoid. 
+It is smooth and differentiable everywhere, a property particularly valuable in PINNs where derivatives of the network output are required to compute PDE residuals. 
+Moreover, \(\tanh\) can represent both positive and negative values, making it suitable for modeling physical quantities that may change sign. 
+However, \(\tanh\) is prone to vanishing gradients for large input magnitudes (\(|x| \gg 1\)), which can slow down learning in deep networks. 
+It is also computationally more expensive than simpler activations like ReLU, due to the exponential operations involved.\\\\
+The \textbf{GeLU} (Gaussian Error Linear Unit) is a smooth approximation of ReLU, defined as
+$$
+\text{GeLU}(x) = x \, \Phi(x),
+$$
+where \(\Phi(x)\) is the cumulative distribution function of the standard normal distribution. 
+GeLU preserves the advantages of ReLU, such as avoiding vanishing gradients for positive inputs, while introducing smoothness that can improve gradient flow and convergence in deep networks. 
+Its differentiability everywhere makes it particularly suitable for PINNs, where derivatives of the network output are needed for computing PDE residuals. 
+On the downside, GeLU is more computationally expensive than ReLU due to the evaluation of \(\Phi(x)\), and its behavior for large negative inputs can lead to small gradients, potentially slowing down learning in some regions of the input space.\\\\
+A visual comparison of the activation functions used is depicted in Figure \ref{fig:activations}.
+\input{Figures/activation_functions}
+\subsubsection{Cost Function of the PINN}
+The training of a PINN is formulated as the minimization of a composite loss function that enforces the underlying PDE as well as the boundary and initial conditions.  
+At a collocation point \((x_i, t_i) \in \Omega\), the PDE residual is defined as
+\[
+\mathcal{R}_i(\theta) = \frac{\partial u_\theta}{\partial t}(x_i,t_i) - \alpha \frac{\partial^2 u_\theta}{\partial x^2}(x_i,t_i).
+\]
+where \(u_\theta\) denotes the network prediction and \(\alpha\) is the thermal diffusivity.  
+The physics-informed component of the loss is then given by the mean squared residual over \(N_r\) collocation points in the domain:
+\[
+\mathcal{L}_{\mathcal{F}}(\theta) = \frac{1}{N_r} \sum_{i=1}^{N_r} \left| \mathcal{R}_i(\theta) \right|^2,
+\]
+Collocation points are sampled within the interior of the spatial-temporal domain and serve as reference locations where the PINN enforces the differential equation. By evaluating the PDE residual at these points and minimizing it, the network gradually learns a solution that respects the underlying physical laws across the entire domain. The distribution and number of collocation points can significantly affect the accuracy and convergence of the network, and they are chosen to sufficiently cover regions where the solution may vary.\\\\
+For points on the boundaries of the domain or at the initial time, denoted by \(\{(x_b^j, t_b^j)\}_{j=1}^{N_b}\) with known solution \(u_{\text{exact}}\), the boundary and initial condition loss is
+\[
+\mathcal{L}_{\mathcal{B}}(\theta) = \frac{1}{N_b} \sum_{j=1}^{N_b} \left| u_\theta(x_b^j, t_b^j) - u_{\text{exact}}(x_b^j, t_b^j) \right|^2.
+\]
+This term ensures that the network predictions satisfy the prescribed initial and boundary conditions, which is essential for the physical validity of the learned solution. If observational or synthetic data are available inside the domain, they can be incorporated via a data loss term:
+\[
+\mathcal{L}_{Data}(\theta) =
+\frac{1}{N_d}\sum_{k=1}^{N_d}
+\left|u_\theta(x_d^k,t_d^k) - u_\text{data}(x_d^k,t_d^k)\right|^2.
+\]
+allowing the network to additionally match measurements or high-fidelity simulations where available. The total loss function of the PINN is constructed by combining the contributions from the PDE residual, boundary/initial conditions, and optional data, each weighted according to its relative importance:
+\begin{equation}
+    \label{equ:cost_func}
+    \mathcal{L}(\theta) = \omega_{\mathcal{F}} \mathcal{L}_{\mathcal{F}}(\theta) + 
+    \omega_{\mathcal{B}} \mathcal{L}_{\mathcal{B}}(\theta) + 
+    \omega_{\mathcal{D}} \mathcal{L}_{\mathcal{D}}(\theta),
+\end{equation}
+where \(\omega_{\mathcal{F}}, \omega_{\mathcal{B}}, \omega_{\mathcal{D}}\) control the relative importance of the physics, boundary/initial condition enforcement, and data fidelity.  
+During training, the neural network parameters \(\theta\) are optimized by minimizing this loss function:
+\begin{equation}
+    \label{equ:theta_star}
+    \theta^* = \arg\min_\theta \mathcal{L}(\theta),
+\end{equation}
+which ensures that the network learns a solution that satisfies the PDE, respects the boundary and initial conditions, and approximates the data where available, resulting in a smooth, differentiable, and mesh-free surrogate solution over the entire domain.
+%===========================================================
+\section{Results and Discussion}
+\label{sec:Results_and_Discussion}
+In this section, the analytical solution is used as a benchmark to compare the performance of the Euler method and the PINN approach. Furthermore, the stability and performance of the neural network models employed to solve the heat equation are analyzed. In particular, we investigate how the network architecture—specifically the number of hidden layers, the number of nodes per layer, and the choice of activation functions—affects the accuracy and convergence of the solution.
+\subsection{Effect of Network complexity and Activation Function}
+To assess how the architecture of the PINN and the choice of activation function influence its performance, a systematic study is conducted, in which both the depth (number of hidden layers) and width (number of neurons per layer) of the network were varied. The analysis was carried out for the three activation functions described in Section~\ref{subsubsec:Activation_Function}: ReLU, GeLU, and Tanh.\\\\
+For each configuration, the network was trained for 3000 epochs using 2000 collocation points randomly sampled within the spatial-temporal domain of the 1D heat equation. No additional noise was added to the boundary or initial conditions, allowing the effects of architectural choices and activation functions to be isolated. The performance of the resulting model was evaluated in terms of the mean squared error (MSE) between the PINN predictions and the analytical solution across a dense validation grid, providing a clear measure of the accuracy of each network configuration.\\\\
+The ReLU activation function delivers consistent performance across a broad range of architectures. For models of simple to moderate complexity, the resulting mean squared error remains stable at approximately $MSE\approx0.18$. However, as both depth and width increase, performance becomes less predictable, and the error tends to worsen. This indicates that while ReLU is reliable for smaller architectures, it may lead to overfitting or optimization issues as representational capacity increases.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\linewidth]{Figures/Complexity_heatmap_ReLU.png}
+    \caption{Validation MSE as a function of network depth and width using the ReLU activation function. Good stability is observed for small to moderately sized architectures, while performance becomes less consistent for larger models.}
+    \label{fig:ReLU}
+\end{figure}
+The GeLU activation function exhibits a strong preference for low-complexity architectures. For shallow and narrow networks, the error reaches extremely small values, with performance on the order of $MSE\approx3.7*10^{-6}$. In contrast, when the depth and width of the network increase, the accuracy deteriorates dramatically, producing errors as high as $MSE\approx3.8*10^7$. This indicates that GeLU is highly sensitive to the choice of architecture and becomes unstable under increasing model complexity.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\linewidth]{Figures/Complexity_heatmap_GELU.png}
+    \caption{Validation MSE for varying model depth and width using the GeLU activation function. The results show excellent accuracy for simple architectures, while performance rapidly worsens at higher levels of complexity.}
+    \label{fig:GeLu}
+\end{figure}
+The Tanh activation function demonstrates strong performance for networks of low to moderate complexity, particularly when using small to medium widths. In the best-performing configuration, the model achieves a mean squared error as low as $MSE\approx7.0*10^{-6}$. However, as the complexity of the model increases, the error increases and reaches approximately $MSE\approx5.3*10^{-2}$ for the most complex architectures tested. While Tanh overall performs well, especially compared to other activation functions, the results still indicate a preference toward simpler network structures.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\linewidth]{Figures/Complexity_heatmap_Tanh.png}
+    \caption{Validation MSE for networks of different depth and width using the Tanh activation function. High accuracy is achieved for small and moderately sized models with small width, while performance gradually degrades for highly complex architectures.}
+    \label{fig:TanH}
+\end{figure}
+Across all activation functions, a consistent pattern emerges: simpler network architectures consistently outperform highly complex ones. In contrast with what one might expect from standard deep learning, increasing the network complexity does not lead to improved accuracy in the considered PINN models. The added expressivity can hinder the enforcement of the physical constraint. As the network grows, the PDE residual becomes harder to minimize and increasingly dominates the loss, creating a stiffer optimization landscape. The optimizer is then unable to balance the contributions from physics, data, and boundary conditions, which degrades training rather than improving it.\\\\
+The choice of activation function further amplifies these effects. Because the heat equation involves the Laplacian, the PINN must approximate functions with smooth and stable second derivatives. ReLU, which lacks second-order smoothness, introduces non-differentiabilities that destabilize the PDE residual, especially in deeper models. GeLU provides smoother derivatives but still exhibits varying curvature that complicates second-order estimates. Tanh offers naturally smooth first and second derivatives, making it better suited for diffusion-dominated PDEs and yielding more stable performance, even if optimization progresses more slowly.\\\\
+ReLU remains the most stable activation across a wide range of configurations, though it cannot reach the very low MSE values achieved by GeLU or Tanh. GeLU is capable of reaching extremely low error values, but its performance is highly sensitive to model complexity, resulting in large fluctuations and severe degradation when the network becomes deep or wide. Tanh achieves accuracy comparable to GeLU for simple networks while maintaining substantially lower variation in performance as the complexity of the model increases, making it a more stable, highly performing alternative.\\\\
+These results were obtained under noise-free training conditions.
+Additional experiments with noisy data produced a uniform increase in error across all architectures, but the relative behavior and trends observed among the activation functions remained unchanged.
+\subsection{Euler Method vs PINN}
+The comparison between the Euler method and the PINN is carried out by examining the evolution of the mean squared error with respect to the analytical solution. Figure \ref{fig:mse_EulervsPINN} reports the MSE for both approaches over time on different scales. 
+The Euler method exhibits a relatively low error at the initial time steps, consistent with its direct discretization of the heat equation. As time progresses, the error increases due to the accumulation of discretization effects, but later decreases again as the system approaches the steady regime where the dynamics become smoother.\\\\
+In contrast, the PINN displays a different error profile.
+The initial MSE is significantly higher because the network requires multiple optimization iterations before it can capture the structure of the solution. The PDE residual, which contributes to the loss function, dominates early in training and makes the optimization landscape stiff, particularly in smooth regions where the Laplacian term enforces strong regularity. This explains why the error decreases initially as the network learns the general solution pattern, but then rises again: the optimizer struggles to balance the competing contributions from the physics, the data points, and the boundary conditions.
+The boundary conditions play an important role in shaping the error profile. At the beginning of training, errors are more pronounced near the boundary at $x=1.0$, reflecting the initial difficulty of satisfying the boundary condition while simultaneously minimizing the PDE residual. As training progresses, the network gradually enforces these constraints more accurately, leading to a reduction of the error near the boundaries over time.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\linewidth]{Figures/mse_vs_time_dual_axis.png}
+    \caption{MSE of both the Euler method and the PINN as a function of time. The MSE of the Euler method is depicted in blue and on the order of $10^{-10}$ and shows a peak towards $9*10^{-10}$ at $t=0.1$. The MSE of the PINN is depicted in red and is on the order of $10^{-5}$ and shows a peak at $t=0.02$ of about $1.1*10^{-5}$ and after reaching $MSE=0$ at $t=0.25$ the graph starts to rise again.}
+    \label{fig:mse_EulervsPINN}
+\end{figure}
+Figure \ref{fig:Euler_Heatmap} provides a detailed view of the MSE for the Euler method as a heatmap, allowing precise identification of where deviations from the analytical solution occur. The heatmap shows that the Euler method experiences a small error mainly around the center of the rod shortly after the initial time ($x \approx 0.5$, $t \approx 0.1$). No significant error is observed at $t=0.0$, indicating that the initial condition is accurately captured. Similarly, the boundary conditions ($x=0.0$ and $x=1.0$) are well satisfied. Overall, the magnitude of the error is on the order of $10^{-9}$, which is extremely small and sufficient for practical purposes.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\linewidth]{Figures/MSE_heatmap_Euler.png}
+    \caption{Heatmap of the MSE for the Euler method as a function of $x$ and $t$. A small error region appears near $x=0.5$ and $t=0.1$, while the initial and boundary conditions are well satisfied.}
+    \label{fig:Euler_Heatmap}
+\end{figure}
+The same analysis has been performed for the PINN, as shown in Figure \ref{fig:PINN_heatmap}. The heatmap shows a larger error in the lower right corner and minor lighter regions near the top corners. This indicates that the PINN struggles slightly with the initial condition and the boundary at $x=1.0$. However, the boundary error diminishes over time. The magnitude of the error is on the order of $10^{-5}$, which is higher than that observed for the Euler method in Figure \ref{fig:Euler_Heatmap}, but still sufficiently small for most practical applications.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\linewidth]{Figures/MSE_heatmap_PINN.png}
+    \caption{Heatmap of the MSE for the PINN as a function of $x$ and $t$. Overall prediction is accurate, with a noticeable error around $x=1.0$ and $t=0.0$, and minor errors near $t=0.5$ at the boundaries $x=0.0$ and $x=1.0$.}
+    \label{fig:PINN_heatmap}
+\end{figure}
+Overall, both methods achieve high accuracy suitable for practical purposes. The Euler method provides more stable and predictable results, while the PINN exhibits higher variability due to optimization challenges, particularly in smooth regions where the PDE residual dominates. Nevertheless, the PINN offers flexibility and the ability to generalize to other initial or boundary conditions, which can be an advantage over traditional numerical solvers.
+
+\subsection{Effect of Sampling Points Distribution}
+The influence of the distribution of sampling points was investigated by training three different PINNs, each consisting of three hidden layers with 50 neurons per hidden layer. The networks differed only in the allocation of collocation points between the interior of the domain and the boundary and initial conditions. Specifically, one PINN employed a balanced distribution ($50\%$ boundary and initial condition points, $50\%$ interior points), one adopted a boundary-dominant distribution ($80\%$ boundary and initial condition points, $20\%$ interior points), and one used an interior-dominant distribution ($20\%$ boundary and initial condition points, $80\%$ interior points).The solutions predicted by the PINNs were compared against the analytical solution of the heat equation. This comparison enables the visualization of the spatial and temporal distribution of the error, as well as the identification of systematic underprediction (in blue) or overprediction (in red) by the PINNs.\\\\
+With a balanced allocation of sampling points between the interior and the boundary, the results shown in Figure~\ref{fig:sampling_balanced} exhibit the poorest performance among the strategies tested. The maximum deviation from the analytical solution is approximately $1.5\times10^{-2}$, and the corresponding mean squared error is relatively high compared to the other cases. The balanced sampling strategy consistently underpredicts the solution across the entire space--time domain.
+This behavior suggests that, for the present problem, an equal distribution of interior and boundary points may not sufficiently constrain the solution, potentially due to insufficient enforcement of the boundary conditions or competition between loss terms.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\linewidth]{Figures/error_heatmap_sampling_balanced.png}
+    \caption{Pointwise signed error $u_{\text{pred}} - u_{\text{exact}}$ for the balanced sampling strategy, illustrating systematic underprediction across the space--time domain.}
+    \label{fig:sampling_balanced}
+\end{figure}
+
+With a split of $80\%$ boundary and initial condition points and $20\%$ interior points, as shown in Figure~\ref{fig:sampling_boundary}, behavior similar to the balanced sampling strategy is observed, but with reduced error magnitude. The model still exhibits systematic underprediction across the domain; however, the maximum deviation decreases to approximately $6\times10^{-3}$. This improvement indicates that emphasizing boundary points enhances the enforcement of boundary conditions, leading to more accurate predictions near the domain edges while maintaining reasonable accuracy in the interior.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\linewidth]{Figures/error_heatmap_sampling_boundary_dominant.png}
+    \caption{Pointwise signed error $u_{\text{pred}} - u_{\text{exact}}$ for the boundary dominated sampling strategy, illustrating systematic underprediction across the space--time domain.}
+    \label{fig:sampling_boundary}
+\end{figure}
+
+With a split of $20\%$ boundary and initial condition points and $80\%$ interior points, as shown in Figure~\ref{fig:sampling_interior}, different behavior is observed compared to the previous strategies. This interior-dominant sampling strategy results in systematic overprediction of the solution, with the largest overshoot occurring near the boundaries and reaching approximately $7.5\times10^{-3}$.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\linewidth]{Figures/error_heatmap_sampling_interior_dominant.png}
+    \caption{Pointwise signed error $u_{\text{pred}} - u_{\text{exact}}$ for the interior dominated sampling strategy, illustrating systematic overprediction across the space--time domain.}
+    \label{fig:sampling_interior}
+\end{figure}
+To compare the different sampling strategies, the mean squared error (MSE) has been computed and plotted as a function of time, as shown in Figure~\ref{fig:mse_vs_t}. It is evident that the boundary-dominant sampling strategy achieves the lowest MSE and thus the best performance, followed by the interior-dominant strategy. The balanced sampling strategy exhibits the highest MSE, indicating the poorest performance among the three approaches. This comparison highlights the importance of the distribution of collocation points in physics-informed neural networks, as emphasizing boundary points helps the model satisfy the boundary conditions more accurately. In contrast, a balanced distribution may underemphasize critical regions, resulting in systematic underprediction or overprediction across the spatial and temporal domains. The temporal evolution of the MSE also reveals that errors tend to accumulate differently depending on the sampling strategy, providing insight into the stability and reliability of the trained models over time.
+\begin{figure}[H]
+    \centering
+    % Input the TikZ/PGFPlots figure
+    \input{Figures/samplin_line_graph}
+    \caption{Temporal evolution of the spatial mean squared error (MSE) for the three sampling strategies: balanced ($50\%$ boundary, $50\%$ interior), boundary-dominant ($80\%$ boundary, $20\%$ interior), and interior-dominant ($20\%$ boundary, $80\%$ interior). The boundary-dominant strategy consistently achieves the lowest error over time, while the balanced strategy performs the worst.}
+    \label{fig:mse_vs_t}
+\end{figure}
+\subsection{Advantages and Disadvantages of PINNs}
+PINNs offer several advantages. For instance, they are highly data-efficient: even with a small number of training points, a PINN can make accurate predictions because it incorporates the underlying physical laws of the system as constraints during training. For example, in the case of the heat equation, the network can predict the full temperature distribution across space and time by enforcing the PDE as a physical constraint. Moreover, PINNs can solve PDEs in high-dimensional problems where traditional numerical solvers may fail. They also enable generalization to new domains: once trained, a PINN can predict solutions for different initial or boundary conditions. Additionally, they handle noisy and sparse data effectively, making them suitable for inverse problems or situations with incomplete measurements.\\\\
+Despite all of these, PINNs also present several limitations. Training can be slow and computationally expensive, especially for high-dimensional PDEs, often requiring powerful GPUs. The models are sensitive to hyperparameters and need careful tuning to properly balance the different terms in the loss function. Scalability is also limited, as PINNs can struggle with large-scale physics problems compared to traditional numerical solvers. Additionally, gradient pathologies such as vanishing gradients can make optimization challenging. Finally, unlike classical methods such as finite element or finite difference approaches, PINNs lack formal convergence guarantees, which makes their reliability less predictable in certain scenarios
+%===========================================================
+\section{Conclusion}
+\label{sec:Conclusion}
+This work demonstrates the application of both classical numerical methods and machine learning techniques to solving the one-dimensional heat equation. Three approaches were implemented and analyzed: the analytical solution, the explicit Forward Euler method, and a Physics-Informed Neural Network (PINN). The analytical solution provided a clear and exact benchmark, enabling a rigorous and quantitative assessment of the numerical and data-driven approximations. \\\\
+The Forward Euler method achieved very high accuracy for the chosen spatial and temporal discretization, with errors on the order of $10^{-10}$, and exhibited stable behavior across the entire space--time domain. The PINN approach, while offering greater flexibility and a mesh-free formulation, resulted in larger errors, on the order of $10^{-5}$, and demonstrated pronounced sensitivity to network architecture, activation function, and collocation point distribution. Among the activation functions tested, Tanh and GeLU yielded the lowest errors for relatively low-complexity networks, whereas ReLU exhibited more consistent performance across different architectures. Increasing network depth and width generally led to degraded performance, likely due to optimization difficulties and challenges in balancing the minimization of the PDE residual and boundary condition losses. With respect to collocation point placement, the boundary-dominant sampling strategy ($80\%$ boundary points) consistently produced the lowest mean squared error, followed by the interior-dominant strategy, while the balanced distribution performed the worst. These findings emphasize the critical importance of sampling strategies and network design in achieving reliable PINN performance. \\\\
+Several limitations of this study should be acknowledged. First, the one-dimensional heat equation represents a relatively simple test case, and extending these methods to higher-dimensional problems (e.g., two- or three-dimensional heat equations) may lead to reduced accuracy or require substantially larger and more computationally expensive models. Second, all experiments were conducted under static and well-behaved boundary conditions; incorporating time-dependent or more complex boundary conditions would likely increase training difficulty and necessitate more expressive architectures or advanced optimization techniques. Third, each experiment was performed only once. Repeating the training multiple times and averaging the results would be necessary to draw statistically robust conclusions and reduce the influence of stochastic training effects. Finally, despite their ability to incorporate physical constraints directly into the learning process, PINNs remain sensitive to hyperparameter choices, susceptible to gradient-related pathologies, and lack formal convergence guarantees.\\\\
+Future work should therefore focus on assessing PINN performance under increased problem complexity, both in terms of dimensionality and boundary condition variability. Promising research directions include adaptive and residual-based sampling strategies, hybrid approaches that combine PINNs with traditional numerical solvers, and the development of more robust training and optimization methodologies. Overall, this study provides insight into both the potential and the current limitations of PINNs for solving classical partial differential equations, highlighting that careful methodological choices are essential to obtain accurate and reliable solutions.
+%===========================================================
+\bibliographystyle{unsrt}
+\bibliography{references}
+\end{document}

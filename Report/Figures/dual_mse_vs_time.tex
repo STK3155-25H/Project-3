@@ -1,0 +1,43 @@
+\begin{figure}[h!]
+\centering
+\begin{tikzpicture}
+    % Left axis for mse_euler
+    \begin{axis}[
+        width=12cm,
+        height=7cm,
+        xlabel={t},
+        ylabel={MSE Euler},
+        ymin=0, ymax=2e-11,
+        axis y line*=left,
+        axis x line=bottom,
+        legend style={at={(0.5,-0.2)}, anchor=north, legend columns=2}
+    ]
+    \addplot[
+        color=blue,
+        mark=*,
+        thick
+    ] table [x=t, y=mse_euler, col sep=comma] {Figures/mse_vs_time.csv};
+    \addlegendentry{MSE Euler}
+    \end{axis}
+
+    % Right axis for mse_pinn
+    \begin{axis}[
+        width=12cm,
+        height=7cm,
+        ylabel={MSE PINN},
+        ymin=5.79e-6, ymax=5.85e-6,
+        axis y line*=right,
+        axis x line=none
+    ]
+    \addplot[
+        color=red,
+        mark=square*,
+        thick
+    ] table [x=t, y=mse_pinn, col sep=comma] {Figures/mse_vs_time.csv};
+    \addlegendentry{MSE PINN}
+    \end{axis}
+
+\end{tikzpicture}
+\caption{MSE of both the Euler method and the PINN as a function of time. The MSE of the Euler method is on the order of $10^{-11}$ and the PINN is on the order of $10^{-6}$.}
+\label{fig:mse_EulervsPINN}
+\end{figure}

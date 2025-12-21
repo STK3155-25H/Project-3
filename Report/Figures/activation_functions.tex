@@ -1,0 +1,30 @@
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    width=8cm,
+    height=6cm,
+    title={Activation Functions Comparison},
+    xlabel=$x$, ylabel=$f(x)$,
+    xmin=-2, xmax=2,
+    ymin=-1, ymax=2,
+    xtick={-2,-1,0,1,2},
+    ytick={-1,0,1,2},
+    legend style={font=\scriptsize, at={(0.05,0.95)}, anchor=north west},
+    grid=both,
+]
+
+\addplot[blue, very thick, domain=-2:2, samples=150] {max(0,x)};
+\addlegendentry{ReLU}
+
+\addplot[orange, very thick, domain=-2:2, samples=150] {0.5*x*(1 + tanh(sqrt(2/pi)*(x + 0.044715*x^3)))};
+\addlegendentry{GeLu}
+
+\addplot[green!60!black,, very thick, domain=-2:2, samples=150] {tanh(x)};
+\addlegendentry{TanH}
+
+\end{axis}
+\end{tikzpicture}
+\caption{Illustration of the used activation functions: ReLU, GeLu, and Tanh, showing their typical input-output behavior over the domain $x \in [-2,2]$.}
+\label{fig:activations}
+\end{figure}
